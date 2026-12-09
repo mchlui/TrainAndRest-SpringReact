@@ -1,0 +1,242 @@
+export interface WindowDto {
+  yesterday: string;
+  today: string;
+}
+
+export interface SourceStatusDto {
+  ok: boolean;
+  error: string | null;
+}
+
+export interface SourcesDto {
+  intervals: SourceStatusDto;
+  garmin: SourceStatusDto;
+}
+
+export interface MetaDto {
+  fetched_at_local: string;
+  last_watch_sync: string;
+  timezone: string;
+  window: WindowDto;
+  athlete_name: string;
+  device: string;
+  anonymous: boolean;
+  read_only: boolean;
+  from_cache: boolean;
+  key_source: 'browser_local' | 'server_env' | string;
+  sources: SourcesDto;
+}
+
+export interface BadgeDto {
+  text: string;
+  tone: 'good' | 'warn' | 'bad' | string;
+}
+
+export interface CoachingDto {
+  readiness_score: number;
+  badges: BadgeDto[];
+  headline: string;
+  training_tips: string[];
+  recovery_tips: string[];
+  technique_tips: string[];
+}
+
+export interface TimelineRowDto {
+  date: string;
+  short_date: string;
+  ctl: number;
+  atl: number;
+  tsb: number;
+  acwr: number;
+  ramp_rate: number;
+  hrv: number | null;
+  rhr: number | null;
+  sleep_seconds: number | null;
+  sleep_hk: string;
+  sleep_score: number | null;
+  steps: number | null;
+  floors: number | null;
+  vo2max: number | null;
+  stress: number | null;
+  spo2_avg: number | null;
+  spo2_min: number | null;
+  bb_max: number | null;
+  bb_latest: number | null;
+  bb_charged: number | null;
+  bb_drained: number | null;
+}
+
+export interface VitalsDto {
+  latest: TimelineRowDto | null;
+  previous: TimelineRowDto | null;
+  vo2_max: number | null;
+  fitness_age: number | null;
+  chronological_age: number | null;
+  stress_today: number | null;
+  stress_yesterday: number | null;
+  stress_rest_pct: number | null;
+  rhr_7d_avg: number | null;
+  spo2_sleep_avg: number | null;
+  spo2_sleep_min: number | null;
+}
+
+export interface HrvSummaryDto {
+  date: string | null;
+  last_night_avg: number;
+  weekly_avg: number | null;
+  five_min_high: number | null;
+  status: string;
+  low_upper: number | null;
+  balanced_low: number | null;
+  balanced_upper: number | null;
+  readings_count: number;
+}
+
+export interface SleepSummaryDto {
+  date: string | null;
+  sleep_seconds: number;
+  duration_hk: string;
+  score: number | null;
+  qualifier: string | null;
+  deep_seconds: number;
+  light_seconds: number;
+  rem_seconds: number;
+  awake_seconds: number;
+  deep_hk: string;
+  light_hk: string;
+  rem_hk: string;
+  awake_hk: string;
+  deep_pct: number;
+  light_pct: number;
+  rem_pct: number;
+  awake_pct: number;
+  awake_count: number;
+  avg_stress: number | null;
+  avg_hr: number | null;
+  avg_spo2: number | null;
+  lowest_spo2: number | null;
+  avg_respiration: number | null;
+  start_hm: string | null;
+  end_hm: string | null;
+  recommended_need_hk: string | null;
+  baseline_need_hk: string | null;
+  need_mins: number | null;
+}
+
+export interface BodyBatteryPointDto {
+  t: string;
+  v: number;
+}
+
+export interface BodyBatteryEventDto {
+  type: string | null;
+  impact: number | null;
+}
+
+export interface BodyBatteryDayDto {
+  date: string;
+  charged: number | null;
+  drained: number | null;
+  min: number | null;
+  max: number | null;
+  latest: number | null;
+  points: BodyBatteryPointDto[];
+  events: BodyBatteryEventDto[];
+}
+
+export interface DayPairDto<T> {
+  today: T | null;
+  yesterday: T | null;
+}
+
+export interface HrZoneDto {
+  zone: number;
+  name: string;
+  bounds: string;
+  seconds: number;
+  duration: string;
+  pct: number;
+}
+
+export interface KmSplitDto {
+  km: string;
+  dist_km: string;
+  pace: string;
+  gap: string;
+  avg_hr: number | null;
+  max_hr: number | null;
+  cadence_spm: number | null;
+  zone: number;
+}
+
+export interface ActivityDto {
+  name: string;
+  type: string;
+  start_local: string;
+  device: string;
+  distance_km: number;
+  duration_clock: string;
+  pace: string;
+  gap: string | null;
+  avg_hr: number | null;
+  max_hr: number | null;
+  lthr: number | null;
+  elev_gain_m: number | null;
+  elev_loss_m: number | null;
+  garmin_elev_m: number | null;
+  intervals_elev_m: number | null;
+  icu_load: number | null;
+  garmin_load: number | null;
+  trimp: number | null;
+  intensity_pct: number | null;
+  aerobic_te: number | null;
+  anaerobic_te: number | null;
+  te_label: string | null;
+  avg_power: number | null;
+  norm_power: number | null;
+  max_power: number | null;
+  calories: number | null;
+  water_ml: number | null;
+  cadence_spm: number | null;
+  max_cadence_spm: number | null;
+  moving_cadence_spm: number | null;
+  gct_ms: number | null;
+  gct_pct: number | null;
+  stride_cm: number | null;
+  vertical_osc_cm: number | null;
+  vertical_ratio_pct: number | null;
+  temp_min: number | null;
+  temp_max: number | null;
+  temp_avg: number | null;
+  rpe: number | null;
+  feel: number | null;
+  z1_z2_pct: number | null;
+  zones: HrZoneDto[];
+  splits: KmSplitDto[];
+}
+
+export interface DashboardResponse {
+  meta: MetaDto;
+  coaching: CoachingDto;
+  vitals: VitalsDto;
+  timeline: TimelineRowDto[];
+  hrv: DayPairDto<HrvSummaryDto>;
+  sleep: DayPairDto<SleepSummaryDto>;
+  body_battery: DayPairDto<BodyBatteryDayDto>;
+  activity: ActivityDto | null;
+}
+
+export interface NeedsKeysPayload {
+  needs_keys: true;
+  code: string;
+  message: string;
+}
+
+export type StorageMode = 'local' | 'session';
+
+export interface StoredKeys {
+  iv: string;
+  gm: string;
+  passcode: string;
+  mode: StorageMode;
+}

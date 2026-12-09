@@ -1,0 +1,23 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    ports:
+      - "8080:8080"
+    environment:
+      INTERVALS_ICU_API_KEY: ${INTERVALS_ICU_API_KEY:-}
+      GARMIN_PERSONAL_API_KEY: ${GARMIN_PERSONAL_API_KEY:-}
+      GARMIN_REGION: ${GARMIN_REGION:-global}
+      DASHBOARD_TIMEZONE: ${DASHBOARD_TIMEZONE:-Asia/Hong_Kong}
+      DEFAULT_ANONYMOUS: ${DEFAULT_ANONYMOUS:-false}
+      DASHBOARD_ACCESS_TOKEN: ${DASHBOARD_ACCESS_TOKEN:-}
+      CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-120}
+      CORS_ALLOWED_ORIGINS: "http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000,http://127.0.0.1:5173"
+
+  frontend:
+    build:
+      context: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"

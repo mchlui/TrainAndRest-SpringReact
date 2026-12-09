@@ -1,0 +1,184 @@
+package hk.trainandrest;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import hk.trainandrest.client.GarminApiClient;
+import hk.trainandrest.client.GarminApiClient.GarminRawBundle;
+import hk.trainandrest.client.IntervalsApiClient;
+import hk.trainandrest.client.IntervalsApiClient.IntervalsRawBundle;
+import hk.trainandrest.model.ApiDtos.DashboardResponse;
+import hk.trainandrest.security.ReadOnlyHttpGuard;
+import hk.trainandrest.service.TelemetryAnalyzerService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.net.URI;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@TestPropertySource(properties = {
+        "dashboard.intervals-api-key=",
+        "dashboard.garmin-personal-api-key=",
+        "dashboard.garmin-connect-personal-key=",
+        "dashboard.access-token="
+})
+class TrainAndRestBackendTests {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private TelemetryAnalyzerService analyzerService;
+
+    @MockitoBean
+    private IntervalsApiClient intervalsApiClient;
+
+    @MockitoBean
+    private GarminApiClient garminApiClient;
+
+    @Test
+    void formattingHelpersMatchCantoneseConventions() {
+        assertEquals("8:10", TelemetryAnalyzerService.fmtPace(2.0429));
+        assertEquals("—", TelemetryAnalyzerService.fmtPace(null));
+        assertEquals("6小時48分", TelemetryAnalyzerService.fmtDurationHk(24524));
+        assertEquals("30分鐘", TelemetryAnalyzerService.fmtDurationHk(1800));
+    }
+
+    @Test
+    void strictReadOnlyHttpGuardBlocksWrites() {
+        assertDoesNotThrow(() -> ReadOnlyHttpGuard.verifyAllowed(
+                "GET", URI.create("https://intervals.icu/api/v1/athlete/0")));
+        assertDoesNotThrow(() -> ReadOnlyHttpGuard.verifyAllowed(
+                "POST", URI.create("https://personal.connectapi.garmin.com" + ReadOnlyHttpGuard.GARMIN_TOKEN_PATH)));
+
+        assertThrows(SecurityException.class, () -> ReadOnlyHttpGuard.verifyAllowed(
+                "PUT", URI.create("https://intervals.icu/api/v1/athlete/0/wellness")));
+        assertThrows(SecurityException.class, () -> ReadOnlyHttpGuard.verifyAllowed(
+                "DELETE", URI.create("https://intervals.icu/api/v1/activity/i123")));
+        assertThrows(SecurityException.class, () -> ReadOnlyHttpGuard.verifyAllowed(
+                "POST", URI.create("https://intervals.icu/api/v1/athlete/0/activities")));
+    }
+
+    @Test
+    void analyzerNormalizesDualSourceAndRedactsAnonymousFields() throws Exception {
+        JsonNode profile = objectMapper.readTree("{\"name\":\"mchlui\"}");
+        JsonNode w1 = objectMapper.readTree(
+                "{\"id\":\"2026-12-06\",\"ctl\":40.2,\"atl\":54.0,\"rampRate\":2.9,\"hrv\":55.0,\"restingHR\":50,\"sleepSecs\":24540,\"sleepScore\":63.0,\"steps\":13555,\"floorsClimbed\":21}");
+        JsonNode w2 = objectMapper.readTree(
+                "{\"id\":\"2026-12-07\",\"ctl\":39.2,\"atl\":46.8,\"rampRate\":0.96,\"hrv\":58.0,\"restingHR\":52,\"sleepSecs\":24524,\"sleepScore\":81.0,\"steps\":2154,\"floorsClimbed\":2}");
+        JsonNode act = objectMapper.readTree("""
+                {
+                  "id": "i218991024",
+                  "name": "香港 跑步",
+                  "type": "Run",
+                  "start_date_local": "2026-12-06T18:28:45",
+                  "device_name": "Garmin Forerunner 955",
+                  "distance": 7765.22,
+                  "moving_time": 3801,
+                  "pace": 2.0429,
+                  "average_heartrate": 133,
+                  "max_heartrate": 147,
+                  "icu_training_load": 51,
+                  "total_elevation_gain": 289.0,
+                  "icu_hr_zones": [137, 145, 153, 162, 166],
+                  "icu_hr_zone_times": [2285, 1405, 105, 0, 0],
+                  "icu_intervals": [
+                    {"distance": 1000.0, "average_speed": 2.03, "gap": 2.2, "average_heartrate": 130, "max_heartrate": 138, "average_cadence": 80.0, "zone": 1}
+                  ]
+                }
+                """);
+
+        IntervalsRawBundle ivBundle = new IntervalsRawBundle(
+                true, null, "Asia/Hong_Kong", "2026-12-07", "2026-12-06", "2026-12-05",
+                profile, List.of(w1, w2), List.of(act)
+        );
+
+        Map<String, JsonNode> gmPayloads = Map.of(
+                "daily_summaries", objectMapper.readTree("""
+                        {"data":[{"calendarDate":"2026-12-07","stress":{"avgLevel":15,"restProportion":0.63},"pulseOx":{"avgValue":94,"minValue":85},"bodyBattery":{"maxValue":91,"latestValue":66,"chargedValue":62,"drainedValue":4}}]}
+                        """),
+                "hrv_today", objectMapper.readTree("""
+                        {"hrvSummary":{"calendarDate":"2026-12-07","lastNightAvg":58,"weeklyAvg":57,"lastNight5MinHigh":81,"status":"UNBALANCED","baseline":{"lowUpper":56,"balancedLow":60,"balancedUpper":80}},"hrvReadings":[1,2,3]}
+                        """),
+                "sleep_today", objectMapper.readTree("""
+                        {"calendarDate":"2026-12-07","sleepTimeSeconds":24524,"deepSleepSeconds":4980,"lightSleepSeconds":16260,"remSleepSeconds":3300,"awakeSleepSeconds":60,"awakeCount":0,"sleepScores":{"overall":{"value":81,"qualifierKey":"GOOD"}},"nextSleepNeed":{"actual":510,"baseline":470}}
+                        """),
+                "fitness_age", objectMapper.readTree("{\"chronologicalAge\":43,\"fitnessAge\":40.2}"),
+                "activities", objectMapper.readTree("""
+                        [{"activityId":1,"startTimeLocal":"2026-12-06 18:28:45","elevationGain":48.0,"elevationLoss":80.0,"avgPower":255.0,"normPower":267.0,"aerobicTrainingEffect":2.7,"anaerobicTrainingEffect":0.0,"waterEstimated":1068.0}]
+                        """)
+        );
+        GarminRawBundle gmBundle = new GarminRawBundle(true, null, "https://personal.connectapi.garmin.com", gmPayloads);
+
+        DashboardResponse normal = analyzerService.buildDashboardPayload(ivBundle, gmBundle, false, false, "browser_local");
+        assertEquals("mchlui", normal.meta().athleteName());
+        assertEquals(43, normal.vitals().chronologicalAge());
+        assertEquals(48.0, normal.activity().elevGainM());
+        assertEquals("香港 跑步", normal.activity().name());
+        assertTrue(normal.coaching().readinessScore() > 50);
+
+        DashboardResponse anon = analyzerService.buildDashboardPayload(ivBundle, gmBundle, true, false, "browser_local");
+        assertEquals("運動員（匿名分享）", anon.meta().athleteName());
+        assertNull(anon.vitals().chronologicalAge());
+        assertEquals("戶外有氧訓練", anon.activity().name());
+    }
+
+    @Test
+    void restfulEndpointsSupportHealthNeedsKeysAndByokHeaders() throws Exception {
+        mockMvc.perform(get("/api/v1/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ok"))
+                .andExpect(jsonPath("$.read_only").value(true))
+                .andExpect(jsonPath("$.byok_supported").value(true));
+
+        // When no server keys and no BYOK headers are provided, returns needs_keys=true
+        mockMvc.perform(get("/api/v1/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.needs_keys").value(true));
+
+        // When BYOK headers are supplied, invokes clients and serves both aggregated and domain REST endpoints
+        IntervalsRawBundle ivMock = new IntervalsRawBundle(
+                true, null, "Asia/Hong_Kong", "2026-12-07", "2026-12-06", "2026-12-05",
+                objectMapper.readTree("{\"name\":\"RunnerHK\"}"),
+                List.of(objectMapper.readTree("{\"id\":\"2026-12-07\",\"ctl\":42.0,\"atl\":38.0,\"hrv\":64.0,\"sleepSecs\":27000,\"sleepScore\":85.0}")),
+                List.of()
+        );
+        when(intervalsApiClient.fetchBundle(eq("test-iv-key"), anyInt())).thenReturn(ivMock);
+        when(garminApiClient.fetchBundle(eq("test-gm-key"), anyString(), anyString()))
+                .thenReturn(new GarminRawBundle(true, null, "https://personal.connectapi.garmin.com", Map.of()));
+
+        mockMvc.perform(get("/api/v1/dashboard")
+                        .header("X-Intervals-Api-Key", "test-iv-key")
+                        .header("X-Garmin-Api-Key", "test-gm-key"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.athlete_name").value("RunnerHK"))
+                .andExpect(jsonPath("$.meta.key_source").value("browser_local"))
+                .andExpect(jsonPath("$.vitals.latest.ctl").value(42.0));
+
+        mockMvc.perform(get("/api/v1/load/trends")
+                        .header("X-Intervals-Api-Key", "test-iv-key"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.latest.tsb").value(4.0));
+
+        mockMvc.perform(get("/api/v1/coaching/advice")
+                        .header("X-Intervals-Api-Key", "test-iv-key"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.readiness_score").isNumber());
+    }
+}

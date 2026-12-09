@@ -1,0 +1,35 @@
+server:
+  port: ${PORT:8080}
+  compression:
+    enabled: true
+
+spring:
+  application:
+    name: trainandrest-api
+  jackson:
+    default-property-inclusion: always
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+    tagsSorter: alpha
+
+dashboard:
+  intervals-api-key: ${INTERVALS_ICU_API_KEY:}
+  garmin-personal-api-key: ${GARMIN_PERSONAL_API_KEY:}
+  garmin-connect-personal-key: ${GARMIN_CONNECT_PERSONAL_KEY:}
+  garmin-region: ${GARMIN_REGION:global}
+  timezone: ${DASHBOARD_TIMEZONE:Asia/Hong_Kong}
+  default-anonymous: ${DEFAULT_ANONYMOUS:false}
+  access-token: ${DASHBOARD_ACCESS_TOKEN:}
+  cache-ttl-seconds: ${CACHE_TTL_SECONDS:120}
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000}
