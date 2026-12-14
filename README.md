@@ -47,14 +47,32 @@ cd frontend
 npm install
 npm run dev
 ```
+> **一鍵雙開捷徑**：亦可以直接喺專案根目錄執行 `./start-local.sh`（macOS / Linux）或雙擊 `start-local.bat`（Windows），自動同時啟動後端（內置 `spring-boot-devtools` 儲存 Java 即自動重載）同 React Vite 熱更新前端！
+
 打開瀏覽器：`http://localhost:5173`（撳右上角 **「API Key 設定」** 填入個人只讀 Key 即可即時顯示雙源數據）。
 
 ---
 
-### 方式 2：Docker Compose 一鍵啟動
+### 方式 2：打包成單一 JAR 免 Node 一鍵執行（最輕量 Local Deploy）
+
+將 React 前端靜態資源直接嵌入 Spring Boot 打包成單一 `.jar`，之後唔使開 Node、唔使開 Docker，2 秒啟動成套系統：
 
 ```bash
-docker compose up --build
+# macOS / Linux
+./build-single-jar.sh
+java -jar backend/target/trainandrest-api-1.0.0.jar
+
+# Windows：雙擊 build-single-jar.bat 後執行
+java -jar backend\target\trainandrest-api-1.0.0.jar
+```
+打開瀏覽器：`http://localhost:8080`（同一個 Port 同時提供 React 前端介面、`/api/v1/*` REST API 同 `/swagger-ui.html`）。
+
+---
+
+### 方式 3：Docker Compose 一鍵容器啟動（免裝 Java / Node）
+
+```bash
+docker compose up -d --build
 ```
 - React Web 介面：`http://localhost:3000`
 - Spring Boot REST API & Swagger：`http://localhost:8080/swagger-ui.html`

@@ -5,6 +5,7 @@
 
 # Maven / Java / Spring Boot
 backend/target/
+backend/src/main/resources/static/
 *.jar
 *.war
 *.ear
