@@ -21,6 +21,8 @@ import java.time.LocalDate;
 @Service
 public class DashboardFacadeService {
 
+    private static final int TIMELINE_DAYS_BACK = 6;
+
     private record CachedBundles(IntervalsRawBundle iv, GarminRawBundle gm, long fetchedEpochSec) {
     }
 
@@ -78,7 +80,7 @@ public class DashboardFacadeService {
         if (usingByok) {
             // Strictly isolate BYOK requests: never fall back to server keys and never store in server cache
             IntervalsRawBundle ivRaw = !byokIv.isEmpty()
-                    ? intervalsClient.fetchBundle(byokIv, 2)
+                    ? intervalsClient.fetchBundle(byokIv, TIMELINE_DAYS_BACK)
                     : IntervalsRawBundle.error("未輸入 Intervals.icu API Key", properties.getTimezone());
 
             String today = ivRaw.today() != null ? ivRaw.today() : LocalDate.now().toString();
@@ -119,7 +121,7 @@ public class DashboardFacadeService {
             return new CachedResult(serverCache.iv(), serverCache.gm(), true);
         }
 
-        IntervalsRawBundle ivRaw = intervalsClient.fetchBundle(serverIv, 2);
+        IntervalsRawBundle ivRaw = intervalsClient.fetchBundle(serverIv, TIMELINE_DAYS_BACK);
         String today = ivRaw.today() != null ? ivRaw.today() : LocalDate.now().toString();
         String yesterday = ivRaw.yesterday() != null ? ivRaw.yesterday() : LocalDate.now().minusDays(1).toString();
         GarminRawBundle gmRaw = garminClient.fetchBundle(serverGm, yesterday, today);

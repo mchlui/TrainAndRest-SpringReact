@@ -35,7 +35,7 @@ public class DomainResourcesController {
     }
 
     @GetMapping("/load/trends")
-    @Operation(summary = "取得近三日體能負荷走勢（CTL / ATL / TSB / ACWR）")
+    @Operation(summary = "取得近七日體能負荷走勢（Fitness CTL / Fatigue ATL / Form TSB / ACWR）")
     public ResponseEntity<LoadTrendsResponse> getLoadTrends(
             @RequestParam(name = "refresh", defaultValue = "false") boolean refresh,
             @RequestParam(name = "anon", required = false) Boolean anon,
@@ -113,7 +113,7 @@ public class DomainResourcesController {
     }
 
     @GetMapping("/recovery/hrv")
-    @Operation(summary = "只取得 Garmin HRV 平衡狀態同個人基準區間")
+    @Operation(summary = "只取得 HRV 平衡狀態同個人基準區間")
     public ResponseEntity<DayPairDto<HrvSummaryDto>> getHrv(
             @RequestParam(name = "refresh", defaultValue = "false") boolean refresh,
             @RequestParam(name = "anon", required = false) Boolean anon,

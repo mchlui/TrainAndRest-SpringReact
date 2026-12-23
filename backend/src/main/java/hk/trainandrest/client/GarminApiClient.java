@@ -11,6 +11,7 @@ import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -66,18 +67,19 @@ public class GarminApiClient {
 
         String[] tokenHolder = {res.jwt()};
         String[] hostHolder = {res.host()};
+        String rangeStart = resolveRangeStart(yesterday, today, 6);
 
         Map<String, String> endpoints = new LinkedHashMap<>();
-        endpoints.put("daily_summaries", "/usersummary-service/v2/dailysummaries?startDate=" + yesterday + "&endDate=" + today);
+        endpoints.put("daily_summaries", "/usersummary-service/v2/dailysummaries?startDate=" + rangeStart + "&endDate=" + today);
         endpoints.put("sleep_today", "/sleep-service/sleep/dailySleep?date=" + today);
         endpoints.put("sleep_yesterday", "/sleep-service/sleep/dailySleep?date=" + yesterday);
         endpoints.put("body_battery", "/wellness-service/wellness/bodyBattery/reports/daily?startDate=" + yesterday + "&endDate=" + today);
         endpoints.put("hrv_today", "/hrv-service/hrv/" + today);
         endpoints.put("hrv_yesterday", "/hrv-service/hrv/" + yesterday);
-        endpoints.put("stress", "/usersummary-service/stats/stress/daily/" + yesterday + "/" + today);
+        endpoints.put("stress", "/usersummary-service/stats/stress/daily/" + rangeStart + "/" + today);
         endpoints.put("spo2_today", "/wellness-service/wellness/daily/spo2acclimation/" + today);
         endpoints.put("spo2_yesterday", "/wellness-service/wellness/daily/spo2acclimation/" + yesterday);
-        endpoints.put("vo2_max", "/metrics-service/metrics/maxmet/daily/" + yesterday + "/" + today);
+        endpoints.put("vo2_max", "/metrics-service/metrics/maxmet/daily/" + rangeStart + "/" + today);
         endpoints.put("fitness_age", "/fitnessage-service/fitnessage/v2/" + today);
         endpoints.put("heart_rate_today", "/wellness-service/wellness/dailyHeartRate?date=" + today);
         endpoints.put("activities", "/activitylist-service/activities/search/activities?start=0&limit=10&startDate=" + yesterday + "&endDate=" + today);
@@ -117,6 +119,16 @@ public class GarminApiClient {
         } catch (Exception ex) {
             return null;
         }
+    }
+
+    static String resolveRangeStart(String yesterday, String today, int daysBack) {
+        try {
+            if (today != null && !today.isBlank()) {
+                return LocalDate.parse(today.trim()).minusDays(Math.max(1, daysBack)).toString();
+            }
+        } catch (Exception ignored) {
+        }
+        return yesterday;
     }
 
     private JsonNode executeGet(String url, String jwt) throws Exception {

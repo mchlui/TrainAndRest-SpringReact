@@ -8,14 +8,14 @@ import {
 } from './api/client';
 import { Topbar } from './components/Topbar';
 import { VerdictHero } from './components/VerdictHero';
-import { KpiGrid } from './components/KpiGrid';
+import { DailyStatusSection } from './components/DailyStatusSection';
+import { TrainingStatusSection } from './components/TrainingStatusSection';
 import { OverviewPanel } from './components/OverviewPanel';
 import { WorkoutPanel } from './components/WorkoutPanel';
-import { RecoveryPanel } from './components/RecoveryPanel';
 import { AdvicePanel } from './components/AdvicePanel';
 import { ApiKeysModal } from './components/ApiKeysModal';
 
-type TabKey = 'overview' | 'workout' | 'recovery' | 'advice';
+type TabKey = 'overview' | 'workout' | 'advice';
 
 export default function App() {
   const [data, setData] = useState<DashboardResponse | null>(null);
@@ -173,7 +173,8 @@ export default function App() {
       )}
 
       <VerdictHero coaching={data?.coaching || null} />
-      <KpiGrid data={data} />
+      <DailyStatusSection data={data} />
+      <TrainingStatusSection data={data} />
 
       <nav className="tab-strip" role="tablist" aria-label="儀表板分頁">
         <button
@@ -184,7 +185,7 @@ export default function App() {
           aria-selected={activeTab === 'overview'}
           onClick={() => setActiveTab('overview')}
         >
-          總覽同 Body Battery
+          健康指標總覽
         </button>
         <button
           type="button"
@@ -202,21 +203,11 @@ export default function App() {
           type="button"
           role="tab"
           className="tab-btn"
-          id="tab-recovery"
-          aria-selected={activeTab === 'recovery'}
-          onClick={() => setActiveTab('recovery')}
-        >
-          睡眠・HRV・壓力深度分析
-        </button>
-        <button
-          type="button"
-          role="tab"
-          className="tab-btn"
           id="tab-advice"
           aria-selected={activeTab === 'advice'}
           onClick={() => setActiveTab('advice')}
         >
-          廣東話教練建議 &amp; REST 測試
+          REST API 即時測試
         </button>
       </nav>
 
@@ -225,10 +216,8 @@ export default function App() {
         {activeTab === 'workout' && (
           <WorkoutPanel activity={data?.activity || null} anon={anon} />
         )}
-        {activeTab === 'recovery' && <RecoveryPanel data={data} />}
         {activeTab === 'advice' && (
           <AdvicePanel
-            coaching={data?.coaching || null}
             anon={anon}
             storedKeys={storedKeys}
           />

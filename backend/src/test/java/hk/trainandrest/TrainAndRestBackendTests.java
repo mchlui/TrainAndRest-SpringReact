@@ -159,7 +159,7 @@ class TrainAndRestBackendTests {
                 List.of(objectMapper.readTree("{\"id\":\"2026-12-07\",\"ctl\":42.0,\"atl\":38.0,\"hrv\":64.0,\"sleepSecs\":27000,\"sleepScore\":85.0}")),
                 List.of()
         );
-        when(intervalsApiClient.fetchBundle(eq("test-iv-key"), anyInt())).thenReturn(ivMock);
+        when(intervalsApiClient.fetchBundle(eq("test-iv-key"), eq(6))).thenReturn(ivMock);
         when(garminApiClient.fetchBundle(eq("test-gm-key"), anyString(), anyString()))
                 .thenReturn(new GarminRawBundle(true, null, "https://personal.connectapi.garmin.com", Map.of()));
 

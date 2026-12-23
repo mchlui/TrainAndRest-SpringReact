@@ -94,7 +94,7 @@ public class TelemetryAnalyzerService {
         HrvSummaryDto hrvToday = garminOk ? normalizeHrv(gmRaw.get("hrv_today")) : null;
         HrvSummaryDto hrvYest = garminOk ? normalizeHrv(gmRaw.get("hrv_yesterday")) : null;
 
-        // 3-day wellness timeline
+        // 7-day wellness timeline
         List<JsonNode> sortedWellness = new ArrayList<>(ivRaw.wellness() != null ? ivRaw.wellness() : List.of());
         sortedWellness.sort(Comparator.comparing(n -> n.path("id").asText("")));
 
@@ -111,6 +111,12 @@ public class TelemetryAnalyzerService {
 
             JsonNode ds = dsMap.get(dStr);
             BodyBatteryDayDto bb = bbMap.get(dStr);
+            Double hrvFallback = dStr.equals(todayStr)
+                    ? (hrvToday != null ? hrvToday.lastNightAvg() : null)
+                    : (dStr.equals(yestStr) && hrvYest != null ? hrvYest.lastNightAvg() : null);
+            SleepSummaryDto sleepFallback = dStr.equals(todayStr)
+                    ? sleepToday
+                    : (dStr.equals(yestStr) ? sleepYest : null);
 
             Integer stressVal = numInt(ds, "stress", "avgLevel");
             Double spo2Val = numDouble(ds, "pulseOx", "avgValue");
@@ -118,7 +124,16 @@ public class TelemetryAnalyzerService {
             Integer stepsVal = firstNonNull(numInt(ds, "movement", "steps", "value"), numInt(w, "steps"));
             Integer floorsVal = firstNonNull(numInt(ds, "movement", "floorsAscended", "value"), numInt(w, "floorsClimbed"));
             Integer rhrVal = firstNonNull(numInt(w, "restingHR"), numInt(ds, "heartRate", "restingValue"));
-            Integer sleepSecs = numInt(w, "sleepSecs");
+            Integer sleepSecs = firstNonNull(
+                    numInt(w, "sleepSecs"),
+                    sleepFallback != null ? sleepFallback.sleepSeconds() : null
+            );
+            Double sleepScoreVal = firstNonNull(
+                    numDouble(w, "sleepScore"),
+                    (sleepFallback != null && sleepFallback.score() != null)
+                            ? sleepFallback.score().doubleValue()
+                            : null
+            );
 
             wellnessRows.add(new TimelineRowDto(
                     dStr,
@@ -128,11 +143,11 @@ public class TelemetryAnalyzerService {
                     tsb,
                     acwr,
                     ramp,
-                    numDouble(w, "hrv"),
+                    firstNonNull(numDouble(w, "hrv"), hrvFallback),
                     rhrVal,
                     sleepSecs,
                     fmtDurationHk(sleepSecs),
-                    numDouble(w, "sleepScore"),
+                    sleepScoreVal,
                     stepsVal,
                     floorsVal,
                     numDouble(w, "vo2max"),
@@ -146,31 +161,40 @@ public class TelemetryAnalyzerService {
             ));
         }
 
-        if (wellnessRows.isEmpty() && !dsMap.isEmpty()) {
-            List<String> keys = new ArrayList<>(dsMap.keySet());
-            Collections.sort(keys);
-            for (String dStr : keys) {
+        if (wellnessRows.isEmpty() && (!dsMap.isEmpty() || !bbMap.isEmpty())) {
+            Set<String> allDates = new TreeSet<>();
+            allDates.addAll(dsMap.keySet());
+            allDates.addAll(bbMap.keySet());
+            for (String dStr : allDates) {
                 JsonNode ds = dsMap.get(dStr);
+                BodyBatteryDayDto bb = bbMap.get(dStr);
                 Double hrvFallback = dStr.equals(todayStr)
                         ? (hrvToday != null ? hrvToday.lastNightAvg() : null)
-                        : (hrvYest != null ? hrvYest.lastNightAvg() : null);
+                        : (dStr.equals(yestStr) && hrvYest != null ? hrvYest.lastNightAvg() : null);
+                SleepSummaryDto sleepFallback = dStr.equals(todayStr)
+                        ? sleepToday
+                        : (dStr.equals(yestStr) ? sleepYest : null);
+                Integer sleepSecs = sleepFallback != null ? sleepFallback.sleepSeconds() : null;
+                Double sleepScoreVal = (sleepFallback != null && sleepFallback.score() != null)
+                        ? sleepFallback.score().doubleValue()
+                        : null;
                 wellnessRows.add(new TimelineRowDto(
                         dStr,
                         dStr.length() >= 10 ? dStr.substring(5).replace("-", "/") : dStr,
                         0.0, 0.0, 0.0, 0.0, 0.0,
                         hrvFallback,
                         numInt(ds, "heartRate", "restingValue"),
-                        null, "—", null,
+                        sleepSecs, fmtDurationHk(sleepSecs), sleepScoreVal,
                         numInt(ds, "movement", "steps", "value"),
                         numInt(ds, "movement", "floorsAscended", "value"),
                         null,
                         numInt(ds, "stress", "avgLevel"),
                         numDouble(ds, "pulseOx", "avgValue"),
                         numDouble(ds, "pulseOx", "minValue"),
-                        numInt(ds, "bodyBattery", "maxValue"),
-                        numInt(ds, "bodyBattery", "latestValue"),
-                        numInt(ds, "bodyBattery", "chargedValue"),
-                        numInt(ds, "bodyBattery", "drainedValue")
+                        firstNonNull(bb != null ? bb.max() : null, numInt(ds, "bodyBattery", "maxValue")),
+                        firstNonNull(bb != null ? bb.latest() : null, numInt(ds, "bodyBattery", "latestValue")),
+                        firstNonNull(bb != null ? bb.charged() : null, numInt(ds, "bodyBattery", "chargedValue")),
+                        firstNonNull(bb != null ? bb.drained() : null, numInt(ds, "bodyBattery", "drainedValue"))
                 ));
             }
         }
