@@ -29,7 +29,7 @@ dashboard:
   garmin-personal-api-key: ${GARMIN_PERSONAL_API_KEY:}
   garmin-connect-personal-key: ${GARMIN_CONNECT_PERSONAL_KEY:}
   gemini-api-key: ${GEMINI_API_KEY:}
-  gemini-model: ${GEMINI_MODEL:gemini-2.5-flash}
+  gemini-model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
   garmin-region: ${GARMIN_REGION:global}
   timezone: ${DASHBOARD_TIMEZONE:Asia/Hong_Kong}
   default-anonymous: ${DEFAULT_ANONYMOUS:false}

@@ -21,7 +21,7 @@ export function CoachChatBox({ data, anon, storedKeys, onOpenKeys }: CoachChatBo
   const [input, setInput] = useState<string>('');
   const [sending, setSending] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
-  const [activeModel, setActiveModel] = useState<string>('gemini-2.5-flash');
+  const [activeModel, setActiveModel] = useState<string>('gemini-3.5-flash-lite');
   const [collapsed, setCollapsed] = useState<boolean>(false);
 
   const threadRef = useRef<HTMLDivElement | null>(null);
@@ -51,7 +51,7 @@ export function CoachChatBox({ data, anon, storedKeys, onOpenKeys }: CoachChatBo
         anon,
         keys: storedKeys,
       });
-      setActiveModel(res.model || 'gemini-2.5-flash');
+      setActiveModel(res.model || 'gemini-3.5-flash-lite');
       setMessages((prev) => [...prev, { role: 'assistant', text: res.reply }]);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

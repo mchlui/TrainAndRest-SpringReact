@@ -12,7 +12,7 @@ public class DashboardProperties {
     private String garminPersonalApiKey = "";
     private String garminConnectPersonalKey = "";
     private String geminiApiKey = "";
-    private String geminiModel = "gemini-2.5-flash";
+    private String geminiModel = "gemini-3.5-flash-lite";
     private String garminRegion = "global";
     private String timezone = "Asia/Hong_Kong";
     private boolean defaultAnonymous = false;
@@ -53,7 +53,7 @@ public class DashboardProperties {
     }
 
     public String getGeminiModel() {
-        return (geminiModel != null && !geminiModel.isBlank()) ? geminiModel.trim() : "gemini-2.5-flash";
+        return (geminiModel != null && !geminiModel.isBlank()) ? geminiModel.trim() : "gemini-3.5-flash-lite";
     }
 
     public void setGeminiModel(String geminiModel) {

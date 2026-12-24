@@ -51,7 +51,7 @@ public class GeminiApiClient {
         }
         String safeModel = (model != null && SAFE_MODEL_PATTERN.matcher(model.trim()).matches())
                 ? model.trim()
-                : "gemini-2.5-flash";
+                : "gemini-3.5-flash-lite";
 
         List<Map<String, Object>> contents = new ArrayList<>();
         if (history != null) {
