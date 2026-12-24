@@ -204,6 +204,8 @@ class TrainAndRestBackendTests {
                 .thenReturn("你今日 HRV 處於平衡區，建議輕鬆跑 40 分鐘 Z2！");
 
         mockMvc.perform(post("/api/v1/coaching/chat")
+                        .header("Origin", "https://train-or-rest-demo.us-central1.run.app")
+                        .header("X-Forwarded-Proto", "https")
                         .header("X-Gemini-Api-Key", "test-gemini-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"question\":\"今日適合跑幾耐？\",\"history\":[]}"))

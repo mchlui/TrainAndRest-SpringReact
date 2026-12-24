@@ -18,7 +18,7 @@ public class DashboardProperties {
     private boolean defaultAnonymous = false;
     private String accessToken = "";
     private int cacheTtlSeconds = 120;
-    private String allowedOrigins = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000";
+    private String allowedOrigins = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,https://*.run.app";
 
     public String getIntervalsApiKey() {
         return intervalsApiKey != null ? intervalsApiKey.trim() : "";

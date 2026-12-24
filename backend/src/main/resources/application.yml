@@ -1,5 +1,6 @@
 server:
   port: ${PORT:8080}
+  forward-headers-strategy: framework
   compression:
     enabled: true
 
@@ -34,4 +35,4 @@ dashboard:
   default-anonymous: ${DEFAULT_ANONYMOUS:false}
   access-token: ${DASHBOARD_ACCESS_TOKEN:}
   cache-ttl-seconds: ${CACHE_TTL_SECONDS:120}
-  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000}
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,https://*.run.app}
