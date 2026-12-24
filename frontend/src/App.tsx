@@ -133,10 +133,11 @@ export default function App() {
   const handleSaveKeys = (
     iv: string,
     gm: string,
+    gemini: string,
     passcode: string,
     mode: StorageMode,
   ) => {
-    saveStoredKeys(iv, gm, passcode, mode);
+    saveStoredKeys(iv, gm, gemini, passcode, mode);
     const updated = getStoredKeys();
     setStoredKeys(updated);
     setModalOpen(false);
@@ -172,7 +173,13 @@ export default function App() {
         </div>
       )}
 
-      <VerdictHero coaching={data?.coaching || null} />
+      <VerdictHero
+        coaching={data?.coaching || null}
+        data={data}
+        anon={anon}
+        storedKeys={storedKeys}
+        onOpenKeys={() => setModalOpen(true)}
+      />
       <DailyStatusSection data={data} />
       <TrainingStatusSection data={data} />
 

@@ -18,12 +18,13 @@ public class WebCorsConfig implements WebMvcConfigurer {
         String[] patterns = properties.resolveAllowedOriginPatterns().toArray(String[]::new);
         registry.addMapping("/api/**")
                 .allowedOriginPatterns(patterns)
-                .allowedMethods("GET", "OPTIONS")
+                .allowedMethods("GET", "POST", "OPTIONS")
                 .allowedHeaders(
                         "Accept",
                         "Content-Type",
                         "X-Intervals-Api-Key",
                         "X-Garmin-Api-Key",
+                        "X-Gemini-Api-Key",
                         "X-Access-Token"
                 )
                 .maxAge(3600);

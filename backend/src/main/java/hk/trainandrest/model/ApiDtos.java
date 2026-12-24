@@ -19,6 +19,7 @@ public final class ApiDtos {
             @JsonProperty("server_keys_configured") boolean serverKeysConfigured,
             @JsonProperty("intervals_configured") boolean intervalsConfigured,
             @JsonProperty("garmin_configured") boolean garminConfigured,
+            @JsonProperty("gemini_configured") boolean geminiConfigured,
             @JsonProperty("passcode_protected") boolean passcodeProtected
     ) {
     }
@@ -301,6 +302,28 @@ public final class ApiDtos {
             DayPairDto<HrvSummaryDto> hrv,
             DayPairDto<SleepSummaryDto> sleep,
             @JsonProperty("body_battery") DayPairDto<BodyBatteryDayDto> bodyBattery
+    ) {
+    }
+
+    public record ChatTurnDto(
+            String role,
+            String text
+    ) {
+    }
+
+    public record CoachChatRequest(
+            String question,
+            List<ChatTurnDto> history,
+            String model,
+            DashboardResponse snapshot
+    ) {
+    }
+
+    public record CoachChatResponse(
+            String reply,
+            String model,
+            @JsonProperty("key_source") String keySource,
+            @JsonProperty("context_date") String contextDate
     ) {
     }
 }

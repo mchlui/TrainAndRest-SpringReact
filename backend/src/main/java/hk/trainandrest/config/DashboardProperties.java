@@ -11,6 +11,8 @@ public class DashboardProperties {
     private String intervalsApiKey = "";
     private String garminPersonalApiKey = "";
     private String garminConnectPersonalKey = "";
+    private String geminiApiKey = "";
+    private String geminiModel = "gemini-2.5-flash";
     private String garminRegion = "global";
     private String timezone = "Asia/Hong_Kong";
     private boolean defaultAnonymous = false;
@@ -40,6 +42,22 @@ public class DashboardProperties {
 
     public void setGarminConnectPersonalKey(String garminConnectPersonalKey) {
         this.garminConnectPersonalKey = garminConnectPersonalKey;
+    }
+
+    public String getGeminiApiKey() {
+        return geminiApiKey != null ? geminiApiKey.trim() : "";
+    }
+
+    public void setGeminiApiKey(String geminiApiKey) {
+        this.geminiApiKey = geminiApiKey;
+    }
+
+    public String getGeminiModel() {
+        return (geminiModel != null && !geminiModel.isBlank()) ? geminiModel.trim() : "gemini-2.5-flash";
+    }
+
+    public void setGeminiModel(String geminiModel) {
+        this.geminiModel = geminiModel;
     }
 
     /**

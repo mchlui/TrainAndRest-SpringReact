@@ -1218,6 +1218,171 @@ body {
   border-radius: 2px;
 }
 
+/* Gemini AI Coach Chat Box (under Cantonese Coaching Hero) */
+.coach-chat-wrap {
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.coach-chat-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.coach-chat-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.coach-chat-badge {
+  color: var(--accent-blue);
+  border-color: var(--accent-blue);
+  background: hsla(204, 88%, 58%, 0.14);
+}
+
+.coach-chat-title {
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}
+
+.coach-chat-model {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.coach-chat-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.coach-quick-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.quick-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.quick-chip:hover:not(:disabled) {
+  border-color: var(--accent-brand);
+  color: var(--text-primary);
+}
+
+.quick-chip:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.coach-chat-thread {
+  max-height: 340px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+}
+
+.chat-bubble {
+  max-width: 88%;
+  padding: 10px 13px;
+  border-radius: var(--radius-md);
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+.chat-bubble-user {
+  align-self: flex-end;
+  background: hsla(188, 86%, 47%, 0.16);
+  border: 1px solid hsla(188, 86%, 47%, 0.36);
+  color: var(--text-primary);
+}
+
+.chat-bubble-ai {
+  align-self: flex-start;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.chat-bubble-loading {
+  opacity: 0.85;
+  font-style: italic;
+}
+
+.chat-bubble-role {
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.chat-bubble-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.coach-chat-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--status-warn-bg);
+  border: 1px solid var(--status-warn);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+}
+
+.coach-chat-form {
+  display: flex;
+  gap: 8px;
+}
+
+.coach-chat-input {
+  flex: 1 1 auto;
+  font-family: inherit;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .coach-chat-form {
+    flex-direction: column;
+  }
+  .chat-bubble {
+    max-width: 100%;
+  }
+}
+
 @media (max-width: 920px) {
   .verdict-advice-grid {
     grid-template-columns: 1fr;

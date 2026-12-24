@@ -1,20 +1,25 @@
 package hk.trainandrest.controller;
 
 import hk.trainandrest.model.ApiDtos.ActivityDto;
+import hk.trainandrest.model.ApiDtos.BodyBatteryDayDto;
+import hk.trainandrest.model.ApiDtos.CoachChatRequest;
+import hk.trainandrest.model.ApiDtos.CoachChatResponse;
 import hk.trainandrest.model.ApiDtos.CoachingDto;
 import hk.trainandrest.model.ApiDtos.DashboardResponse;
 import hk.trainandrest.model.ApiDtos.DayPairDto;
-import hk.trainandrest.model.ApiDtos.BodyBatteryDayDto;
 import hk.trainandrest.model.ApiDtos.HrvSummaryDto;
 import hk.trainandrest.model.ApiDtos.LoadTrendsResponse;
 import hk.trainandrest.model.ApiDtos.RecoveryResourceResponse;
 import hk.trainandrest.model.ApiDtos.SleepSummaryDto;
 import hk.trainandrest.service.DashboardFacadeService;
+import hk.trainandrest.service.GeminiCoachService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -29,9 +34,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class DomainResourcesController {
 
     private final DashboardFacadeService facadeService;
+    private final GeminiCoachService geminiCoachService;
 
-    public DomainResourcesController(DashboardFacadeService facadeService) {
+    public DomainResourcesController(
+            DashboardFacadeService facadeService,
+            GeminiCoachService geminiCoachService
+    ) {
         this.facadeService = facadeService;
+        this.geminiCoachService = geminiCoachService;
     }
 
     @GetMapping("/load/trends")
@@ -158,5 +168,22 @@ public class DomainResourcesController {
                 refresh, anon, queryToken, headerToken, intervalsKey, garminKey
         );
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(d.coaching());
+    }
+
+    @PostMapping("/coaching/chat")
+    @Operation(summary = "根據現況實時數據，經 Google Gemini API 進行廣東話 AI 教練對話問答")
+    public ResponseEntity<CoachChatResponse> chatWithCoach(
+            @RequestBody CoachChatRequest request,
+            @RequestParam(name = "anon", required = false) Boolean anon,
+            @RequestParam(name = "token", required = false) String queryToken,
+            @RequestHeader(name = "X-Access-Token", required = false) String headerToken,
+            @RequestHeader(name = "X-Intervals-Api-Key", required = false) String intervalsKey,
+            @RequestHeader(name = "X-Garmin-Api-Key", required = false) String garminKey,
+            @RequestHeader(name = "X-Gemini-Api-Key", required = false) String geminiKey
+    ) {
+        CoachChatResponse response = geminiCoachService.askCoach(
+                request, anon, queryToken, headerToken, intervalsKey, garminKey, geminiKey
+        );
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response);
     }
 }

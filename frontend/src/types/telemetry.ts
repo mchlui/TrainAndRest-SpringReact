@@ -237,6 +237,19 @@ export type StorageMode = 'local' | 'session';
 export interface StoredKeys {
   iv: string;
   gm: string;
+  gemini: string;
   passcode: string;
   mode: StorageMode;
+}
+
+export interface ChatTurnDto {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+export interface CoachChatResponse {
+  reply: string;
+  model: string;
+  key_source: 'browser_local' | 'server_env' | string;
+  context_date: string | null;
 }

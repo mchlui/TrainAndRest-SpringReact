@@ -26,7 +26,7 @@ export function Topbar({
   onToggleTheme,
   onRefresh,
 }: TopbarProps) {
-  const hasAnyKey = Boolean(storedKeys.iv || storedKeys.gm);
+  const hasAnyKey = Boolean(storedKeys.iv || storedKeys.gm || storedKeys.gemini);
   const keyTag = storedKeys.mode === 'session' ? '本分頁' : '本機';
   const ivOk = meta?.sources?.intervals?.ok;
   const gmOk = meta?.sources?.garmin?.ok;

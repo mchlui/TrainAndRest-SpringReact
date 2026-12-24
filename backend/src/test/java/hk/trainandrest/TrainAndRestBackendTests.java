@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import hk.trainandrest.client.GarminApiClient;
 import hk.trainandrest.client.GarminApiClient.GarminRawBundle;
+import hk.trainandrest.client.GeminiApiClient;
 import hk.trainandrest.client.IntervalsApiClient;
 import hk.trainandrest.client.IntervalsApiClient.IntervalsRawBundle;
 import hk.trainandrest.model.ApiDtos.DashboardResponse;
@@ -25,7 +26,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import org.springframework.http.MediaType;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -33,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "dashboard.intervals-api-key=",
         "dashboard.garmin-personal-api-key=",
         "dashboard.garmin-connect-personal-key=",
+        "dashboard.gemini-api-key=",
         "dashboard.access-token="
 })
 class TrainAndRestBackendTests {
@@ -51,6 +55,9 @@ class TrainAndRestBackendTests {
 
     @MockitoBean
     private GarminApiClient garminApiClient;
+
+    @MockitoBean
+    private GeminiApiClient geminiApiClient;
 
     @Test
     void formattingHelpersMatchCantoneseConventions() {
@@ -180,5 +187,28 @@ class TrainAndRestBackendTests {
                         .header("X-Intervals-Api-Key", "test-iv-key"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.readiness_score").isNumber());
+    }
+
+    @Test
+    void geminiCoachChatRequiresKeyAndSupportsByokHeader() throws Exception {
+        // Without Gemini key, returns 400 with clear Cantonese message
+        mockMvc.perform(post("/api/v1/coaching/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"今日適合跑幾耐？\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+
+        // With BYOK X-Gemini-Api-Key, invokes GeminiApiClient and returns reply
+        when(geminiApiClient.generateCoachReply(
+                eq("test-gemini-key"), anyString(), anyString(), any(), eq("今日適合跑幾耐？")))
+                .thenReturn("你今日 HRV 處於平衡區，建議輕鬆跑 40 分鐘 Z2！");
+
+        mockMvc.perform(post("/api/v1/coaching/chat")
+                        .header("X-Gemini-Api-Key", "test-gemini-key")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"今日適合跑幾耐？\",\"history\":[]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply").value("你今日 HRV 處於平衡區，建議輕鬆跑 40 分鐘 Z2！"))
+                .andExpect(jsonPath("$.key_source").value("browser_local"));
     }
 }

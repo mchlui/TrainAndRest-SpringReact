@@ -4,7 +4,7 @@ import type { StorageMode, StoredKeys } from '../types/telemetry';
 interface ApiKeysModalProps {
   initialKeys: StoredKeys;
   onClose: () => void;
-  onSave: (iv: string, gm: string, passcode: string, mode: StorageMode) => void;
+  onSave: (iv: string, gm: string, gemini: string, passcode: string, mode: StorageMode) => void;
   onClear: () => void;
 }
 
@@ -16,10 +16,12 @@ export function ApiKeysModal({
 }: ApiKeysModalProps) {
   const [iv, setIv] = useState(initialKeys.iv);
   const [gm, setGm] = useState(initialKeys.gm);
+  const [gemini, setGemini] = useState(initialKeys.gemini);
   const [passcode, setPasscode] = useState(initialKeys.passcode);
   const [mode, setMode] = useState<StorageMode>(initialKeys.mode);
   const [showIv, setShowIv] = useState(false);
   const [showGm, setShowGm] = useState(false);
+  const [showGemini, setShowGemini] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -59,7 +61,7 @@ export function ApiKeysModal({
           autoComplete="off"
           onSubmit={(e) => {
             e.preventDefault();
-            onSave(iv, gm, passcode, mode);
+            onSave(iv, gm, gemini, passcode, mode);
           }}
         >
           <div className="form-field">
@@ -117,6 +119,35 @@ export function ApiKeysModal({
               位置：登入 Garmin Connect 網頁版 →{' '}
               <strong>Settings → Account → Personal API Token → Create Key</strong>（由 Spring Boot
               後端安全轉發，完美解決瀏覽器 CORS 限制！）
+            </div>
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="input-gemini-key">
+              <span>Google Gemini API Key（AI 教練對話問答）</span>
+              <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>X-Gemini-Api-Key</span>
+            </label>
+            <div className="input-row">
+              <input
+                type={showGemini ? 'text' : 'password'}
+                id="input-gemini-key"
+                className="text-input"
+                placeholder="貼上 Google AI Studio Gemini API Key (AIza...)"
+                value={gemini}
+                onChange={(e) => setGemini(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn"
+                id="btn-toggle-gemini-vis"
+                onClick={() => setShowGemini((v) => !v)}
+              >
+                {showGemini ? '隱藏' : '顯示'}
+              </button>
+            </div>
+            <div className="form-hint">
+              位置：前往 <strong>Google AI Studio (aistudio.google.com) → Get API key</strong>
+              （選填；或於後端環境變數設定 <code>GEMINI_API_KEY</code>）
             </div>
           </div>
 

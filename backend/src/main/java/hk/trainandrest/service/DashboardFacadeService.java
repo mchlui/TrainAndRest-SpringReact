@@ -48,6 +48,7 @@ public class DashboardFacadeService {
     public HealthResponse getHealth() {
         boolean hasIv = !properties.getIntervalsApiKey().isEmpty();
         boolean hasGm = !properties.resolveServerGarminKey().isEmpty();
+        boolean hasGemini = !properties.getGeminiApiKey().isEmpty();
         return new HealthResponse(
                 "ok",
                 true,
@@ -55,6 +56,7 @@ public class DashboardFacadeService {
                 hasIv || hasGm,
                 hasIv,
                 hasGm,
+                hasGemini,
                 !properties.getAccessToken().isEmpty()
         );
     }

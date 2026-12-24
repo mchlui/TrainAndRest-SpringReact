@@ -26,6 +26,13 @@ public class GlobalExceptionHandler {
                 .body(new ApiErrorResponse(401, "PASSCODE_REQUIRED", ex.getMessage(), false));
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiErrorResponse> handleBadRequest(IllegalArgumentException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .cacheControl(CacheControl.noStore())
+                .body(new ApiErrorResponse(400, "BAD_REQUEST", ex.getMessage(), false));
+    }
+
     @ExceptionHandler(SecurityException.class)
     public ResponseEntity<ApiErrorResponse> handleSecurityViolation(SecurityException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)

@@ -1,11 +1,16 @@
 import { useState } from 'react';
-import type { CoachingDto } from '../types/telemetry';
+import type { CoachingDto, DashboardResponse, StoredKeys } from '../types/telemetry';
+import { CoachChatBox } from './CoachChatBox';
 
 interface VerdictHeroProps {
   coaching: CoachingDto | null;
+  data: DashboardResponse | null;
+  anon: boolean;
+  storedKeys: StoredKeys;
+  onOpenKeys: () => void;
 }
 
-export function VerdictHero({ coaching }: VerdictHeroProps) {
+export function VerdictHero({ coaching, data, anon, storedKeys, onOpenKeys }: VerdictHeroProps) {
   const [tipsExpanded, setTipsExpanded] = useState<boolean>(true);
 
   const score = coaching?.readiness_score ?? 70;
@@ -137,6 +142,13 @@ export function VerdictHero({ coaching }: VerdictHeroProps) {
           </article>
         </div>
       )}
+
+      <CoachChatBox
+        data={data}
+        anon={anon}
+        storedKeys={storedKeys}
+        onOpenKeys={onOpenKeys}
+      />
     </section>
   );
 }
