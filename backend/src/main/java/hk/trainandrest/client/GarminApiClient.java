@@ -80,6 +80,7 @@ public class GarminApiClient {
         endpoints.put("spo2_today", "/wellness-service/wellness/daily/spo2acclimation/" + today);
         endpoints.put("spo2_yesterday", "/wellness-service/wellness/daily/spo2acclimation/" + yesterday);
         endpoints.put("vo2_max", "/metrics-service/metrics/maxmet/daily/" + rangeStart + "/" + today);
+        endpoints.put("training_readiness", "/metrics-service/metrics/trainingreadiness/" + today);
         endpoints.put("fitness_age", "/fitnessage-service/fitnessage/v2/" + today);
         endpoints.put("heart_rate_today", "/wellness-service/wellness/dailyHeartRate?date=" + today);
         endpoints.put("activities", "/activitylist-service/activities/search/activities?start=0&limit=10&startDate=" + yesterday + "&endDate=" + today);

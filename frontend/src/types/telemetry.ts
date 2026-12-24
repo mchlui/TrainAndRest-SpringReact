@@ -34,6 +34,8 @@ export interface BadgeDto {
 
 export interface CoachingDto {
   readiness_score: number;
+  readiness_level?: 'PRIME' | 'HIGH' | 'MODERATE' | 'LOW' | 'POOR' | string;
+  readiness_source?: 'garmin_native' | 'garmin_model' | string;
   badges: BadgeDto[];
   headline: string;
   training_tips: string[];
@@ -60,16 +62,32 @@ export interface TimelineRowDto {
   stress: number | null;
   spo2_avg: number | null;
   spo2_min: number | null;
+  spo2_sleep?: number | null;
   bb_max: number | null;
   bb_latest: number | null;
   bb_charged: number | null;
   bb_drained: number | null;
 }
 
+export interface Vo2MaxRankDto {
+  value: number;
+  level: 'POOR' | 'FAIR' | 'GOOD' | 'EXCELLENT' | 'SUPERIOR' | string;
+  level_zh: string;
+  percentile_label: string;
+  age_group: string | null;
+  gender: 'M' | 'F' | null;
+  fair_min: number;
+  good_min: number;
+  excellent_min: number;
+  superior_min: number;
+  gauge_pct: number;
+}
+
 export interface VitalsDto {
   latest: TimelineRowDto | null;
   previous: TimelineRowDto | null;
   vo2_max: number | null;
+  vo2_rank?: Vo2MaxRankDto | null;
   fitness_age: number | null;
   chronological_age: number | null;
   stress_today: number | null;

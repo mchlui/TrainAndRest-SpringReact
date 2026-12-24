@@ -121,6 +121,10 @@ public class TelemetryAnalyzerService {
             Integer stressVal = numInt(ds, "stress", "avgLevel");
             Double spo2Val = numDouble(ds, "pulseOx", "avgValue");
             Double spo2Min = numDouble(ds, "pulseOx", "minValue");
+            Double spo2SleepVal = firstNonNull(
+                    sleepFallback != null ? sleepFallback.avgSpo2() : null,
+                    numDouble(w, "spO2")
+            );
             Integer stepsVal = firstNonNull(numInt(ds, "movement", "steps", "value"), numInt(w, "steps"));
             Integer floorsVal = firstNonNull(numInt(ds, "movement", "floorsAscended", "value"), numInt(w, "floorsClimbed"));
             Integer rhrVal = firstNonNull(numInt(w, "restingHR"), numInt(ds, "heartRate", "restingValue"));
@@ -154,6 +158,7 @@ public class TelemetryAnalyzerService {
                     stressVal,
                     spo2Val,
                     spo2Min,
+                    spo2SleepVal,
                     firstNonNull(bb != null ? bb.max() : null, numInt(ds, "bodyBattery", "maxValue")),
                     firstNonNull(bb != null ? bb.latest() : null, numInt(ds, "bodyBattery", "latestValue")),
                     firstNonNull(bb != null ? bb.charged() : null, numInt(ds, "bodyBattery", "chargedValue")),
@@ -191,6 +196,7 @@ public class TelemetryAnalyzerService {
                         numInt(ds, "stress", "avgLevel"),
                         numDouble(ds, "pulseOx", "avgValue"),
                         numDouble(ds, "pulseOx", "minValue"),
+                        sleepFallback != null ? sleepFallback.avgSpo2() : null,
                         firstNonNull(bb != null ? bb.max() : null, numInt(ds, "bodyBattery", "maxValue")),
                         firstNonNull(bb != null ? bb.latest() : null, numInt(ds, "bodyBattery", "latestValue")),
                         firstNonNull(bb != null ? bb.charged() : null, numInt(ds, "bodyBattery", "chargedValue")),
@@ -222,7 +228,16 @@ public class TelemetryAnalyzerService {
         Double fitnessAge = numDouble(fitAgeRaw, "fitnessAge") != null
                 ? round1(numDouble(fitAgeRaw, "fitnessAge"))
                 : null;
-        Integer chronoAge = !anonymous ? numInt(fitAgeRaw, "chronologicalAge") : null;
+        Integer rawChronoAge = numInt(fitAgeRaw, "chronologicalAge");
+        Integer chronoAge = !anonymous ? rawChronoAge : null;
+
+        String rawGender = "";
+        if (ivRaw.profile() != null && ivRaw.profile().hasNonNull("sex")) {
+            rawGender = ivRaw.profile().get("sex").asText("");
+        } else if (fitAgeRaw != null && fitAgeRaw.hasNonNull("gender")) {
+            rawGender = fitAgeRaw.get("gender").asText("");
+        }
+        Vo2MaxRankDto vo2Rank = computeGarminVo2Rank(vo2Precise, rawChronoAge, rawGender, anonymous);
 
         JsonNode dsToday = dsMap.get(todayStr);
         String rawSync = dsToday != null
@@ -254,8 +269,12 @@ public class TelemetryAnalyzerService {
                 ? (int) Math.round(restPropRaw * 100.0)
                 : null;
 
+        CantoneseCoachingService.GarminTrainingReadiness nativeReadiness = garminOk
+                ? extractGarminTrainingReadiness(gmRaw.get("training_readiness"))
+                : null;
+
         CoachingDto coaching = coachingService.generateCoaching(
-                latestW, prevW, hrvToday, sleepToday, bbToday, stressToday, primaryActivity
+                latestW, prevW, wellnessRows, hrvToday, sleepToday, bbToday, stressToday, primaryActivity, nativeReadiness
         );
 
         String profileName = (ivRaw.profile() != null && ivRaw.profile().hasNonNull("name"))
@@ -297,6 +316,7 @@ public class TelemetryAnalyzerService {
                 latestW,
                 prevW,
                 vo2Precise,
+                vo2Rank,
                 fitnessAge,
                 chronoAge,
                 stressToday,
@@ -317,6 +337,127 @@ public class TelemetryAnalyzerService {
                 new DayPairDto<>(bbToday, bbYest),
                 primaryActivity
         );
+    }
+
+    /**
+     * Computes Garmin Connect / Cooper Institute VO2 Max 5-tier classification & gauge position (0–100)
+     * across 5 equal-width visual arcs: Poor (0-20), Fair (20-40), Good (40-60), Excellent (60-80), Superior (80-100).
+     */
+    static Vo2MaxRankDto computeGarminVo2Rank(
+            Double vo2Max,
+            Integer chronologicalAge,
+            String rawGender,
+            boolean anonymous
+    ) {
+        if (vo2Max == null || vo2Max <= 0) {
+            return null;
+        }
+        boolean isFemale = rawGender != null
+                && (rawGender.trim().equalsIgnoreCase("F") || rawGender.trim().equalsIgnoreCase("FEMALE"));
+        String gender = isFemale ? "F" : "M";
+        int age = (chronologicalAge != null && chronologicalAge >= 15 && chronologicalAge <= 95)
+                ? chronologicalAge
+                : 35;
+
+        // Cooper Institute / Garmin minimum thresholds: {fairMin, goodMin, excellentMin, superiorMin}
+        double[] th;
+        String ageGroup;
+        if (age < 30) {
+            th = isFemale ? new double[]{36.1, 39.5, 43.9, 49.6} : new double[]{41.7, 45.4, 51.1, 55.4};
+            ageGroup = "20–29歲";
+        } else if (age < 40) {
+            th = isFemale ? new double[]{34.4, 37.8, 42.4, 47.4} : new double[]{40.5, 44.0, 48.3, 54.0};
+            ageGroup = "30–39歲";
+        } else if (age < 50) {
+            th = isFemale ? new double[]{33.0, 36.3, 39.7, 45.3} : new double[]{38.5, 42.4, 46.4, 52.5};
+            ageGroup = "40–49歲";
+        } else if (age < 60) {
+            th = isFemale ? new double[]{30.1, 33.0, 36.7, 41.1} : new double[]{35.6, 39.2, 43.4, 48.9};
+            ageGroup = "50–59歲";
+        } else if (age < 70) {
+            th = isFemale ? new double[]{27.5, 30.0, 33.0, 37.8} : new double[]{32.3, 35.5, 39.5, 45.7};
+            ageGroup = "60–69歲";
+        } else {
+            th = isFemale ? new double[]{25.9, 28.1, 30.9, 36.7} : new double[]{29.4, 32.3, 36.7, 42.1};
+            ageGroup = "70歲以上";
+        }
+
+        double fairMin = th[0];
+        double goodMin = th[1];
+        double excMin = th[2];
+        double supMin = th[3];
+
+        String level;
+        String levelZh;
+        String pctLabel;
+        double gaugePct;
+
+        if (vo2Max >= supMin) {
+            level = "SUPERIOR";
+            levelZh = "優越";
+            pctLabel = "位列同年齡同性別前 5%";
+            double frac = Math.min(1.0, (vo2Max - supMin) / 8.0);
+            gaugePct = 80.0 + frac * 18.0;
+        } else if (vo2Max >= excMin) {
+            level = "EXCELLENT";
+            levelZh = "優秀";
+            pctLabel = "位列同年齡同性別前 20%";
+            double frac = (vo2Max - excMin) / Math.max(0.1, supMin - excMin);
+            gaugePct = 60.0 + frac * 20.0;
+        } else if (vo2Max >= goodMin) {
+            level = "GOOD";
+            levelZh = "良好";
+            pctLabel = "位列同年齡同性別前 40%";
+            double frac = (vo2Max - goodMin) / Math.max(0.1, excMin - goodMin);
+            gaugePct = 40.0 + frac * 20.0;
+        } else if (vo2Max >= fairMin) {
+            level = "FAIR";
+            levelZh = "一般";
+            pctLabel = "位列同年齡同性別前 60%";
+            double frac = (vo2Max - fairMin) / Math.max(0.1, goodMin - fairMin);
+            gaugePct = 20.0 + frac * 20.0;
+        } else {
+            level = "POOR";
+            levelZh = "差";
+            pctLabel = "位於同年齡同性別後 40%";
+            double floor = Math.max(18.0, fairMin - 8.0);
+            double frac = Math.max(0.0, (vo2Max - floor) / Math.max(0.1, fairMin - floor));
+            gaugePct = 2.0 + frac * 18.0;
+        }
+
+        return new Vo2MaxRankDto(
+                round1(vo2Max),
+                level,
+                levelZh,
+                pctLabel,
+                anonymous ? null : ageGroup,
+                anonymous ? null : gender,
+                fairMin,
+                goodMin,
+                excMin,
+                supMin,
+                round1(Math.max(2.0, Math.min(98.0, gaugePct)))
+        );
+    }
+
+    private CantoneseCoachingService.GarminTrainingReadiness extractGarminTrainingReadiness(JsonNode raw) {
+        if (raw == null || raw.isNull()) return null;
+        JsonNode target = null;
+        if (raw.isArray()) {
+            for (JsonNode item : raw) {
+                if (item != null && item.isObject() && numInt(item, "score") != null) {
+                    target = item;
+                }
+            }
+        } else if (raw.isObject() && numInt(raw, "score") != null) {
+            target = raw;
+        }
+        if (target == null) return null;
+        Integer score = numInt(target, "score");
+        if (score == null || score < 1 || score > 100) return null;
+        String level = target.path("level").asText("");
+        Integer recoveryTimeMins = numInt(target, "recoveryTime");
+        return new CantoneseCoachingService.GarminTrainingReadiness(score, level, recoveryTimeMins);
     }
 
     private Map<String, JsonNode> extractDailySummariesMap(JsonNode raw) {

@@ -10,16 +10,15 @@ import { Topbar } from './components/Topbar';
 import { VerdictHero } from './components/VerdictHero';
 import { DailyStatusSection } from './components/DailyStatusSection';
 import { TrainingStatusSection } from './components/TrainingStatusSection';
-import { OverviewPanel } from './components/OverviewPanel';
 import { WorkoutPanel } from './components/WorkoutPanel';
 import { AdvicePanel } from './components/AdvicePanel';
 import { ApiKeysModal } from './components/ApiKeysModal';
 
-type TabKey = 'overview' | 'workout' | 'advice';
+type TabKey = 'workout' | 'advice';
 
 export default function App() {
   const [data, setData] = useState<DashboardResponse | null>(null);
-  const [activeTab, setActiveTab] = useState<TabKey>('overview');
+  const [activeTab, setActiveTab] = useState<TabKey>('workout');
   const [anon, setAnon] = useState<boolean>(
     () => new URLSearchParams(window.location.search).get('anon') === '1',
   );
@@ -188,16 +187,6 @@ export default function App() {
           type="button"
           role="tab"
           className="tab-btn"
-          id="tab-overview"
-          aria-selected={activeTab === 'overview'}
-          onClick={() => setActiveTab('overview')}
-        >
-          健康指標總覽
-        </button>
-        <button
-          type="button"
-          role="tab"
-          className="tab-btn"
           id="tab-workout"
           aria-selected={activeTab === 'workout'}
           onClick={() => setActiveTab('workout')}
@@ -219,7 +208,6 @@ export default function App() {
       </nav>
 
       <main>
-        {activeTab === 'overview' && <OverviewPanel data={data} anon={anon} />}
         {activeTab === 'workout' && (
           <WorkoutPanel activity={data?.activity || null} anon={anon} />
         )}

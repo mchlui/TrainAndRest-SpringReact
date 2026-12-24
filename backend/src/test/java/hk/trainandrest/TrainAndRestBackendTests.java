@@ -126,6 +126,7 @@ class TrainAndRestBackendTests {
                 "sleep_today", objectMapper.readTree("""
                         {"calendarDate":"2026-12-07","sleepTimeSeconds":24524,"deepSleepSeconds":4980,"lightSleepSeconds":16260,"remSleepSeconds":3300,"awakeSleepSeconds":60,"awakeCount":0,"sleepScores":{"overall":{"value":81,"qualifierKey":"GOOD"}},"nextSleepNeed":{"actual":510,"baseline":470}}
                         """),
+                "vo2_max", objectMapper.readTree("[{\"generic\":{\"vo2MaxValue\":44.0,\"vo2MaxPreciseValue\":43.5}}]"),
                 "fitness_age", objectMapper.readTree("{\"chronologicalAge\":43,\"fitnessAge\":40.2}"),
                 "activities", objectMapper.readTree("""
                         [{"activityId":1,"startTimeLocal":"2026-12-06 18:28:45","elevationGain":48.0,"elevationLoss":80.0,"avgPower":255.0,"normPower":267.0,"aerobicTrainingEffect":2.7,"anaerobicTrainingEffect":0.0,"waterEstimated":1068.0}]
@@ -136,9 +137,25 @@ class TrainAndRestBackendTests {
         DashboardResponse normal = analyzerService.buildDashboardPayload(ivBundle, gmBundle, false, false, "browser_local");
         assertEquals("mchlui", normal.meta().athleteName());
         assertEquals(43, normal.vitals().chronologicalAge());
+        assertNotNull(normal.vitals().vo2Rank());
+        assertEquals("GOOD", normal.vitals().vo2Rank().level());
+        assertEquals("位列同年齡同性別前 40%", normal.vitals().vo2Rank().percentileLabel());
         assertEquals(48.0, normal.activity().elevGainM());
         assertEquals("香港 跑步", normal.activity().name());
         assertTrue(normal.coaching().readinessScore() > 50);
+        assertEquals("garmin_model", normal.coaching().readinessSource());
+
+        // When Garmin native Training Readiness payload is present, prefer its exact score & level
+        Map<String, JsonNode> gmWithReadiness = new java.util.LinkedHashMap<>(gmPayloads);
+        gmWithReadiness.put("training_readiness", objectMapper.readTree("[{\"score\":84,\"level\":\"HIGH\",\"recoveryTime\":12}]"));
+        DashboardResponse nativeRes = analyzerService.buildDashboardPayload(
+                ivBundle,
+                new GarminRawBundle(true, null, "https://personal.connectapi.garmin.com", gmWithReadiness),
+                false, false, "browser_local"
+        );
+        assertEquals(84, nativeRes.coaching().readinessScore());
+        assertEquals("HIGH", nativeRes.coaching().readinessLevel());
+        assertEquals("garmin_native", nativeRes.coaching().readinessSource());
 
         DashboardResponse anon = analyzerService.buildDashboardPayload(ivBundle, gmBundle, true, false, "browser_local");
         assertEquals("運動員（匿名分享）", anon.meta().athleteName());

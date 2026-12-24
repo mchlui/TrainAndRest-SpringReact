@@ -73,6 +73,8 @@ public final class ApiDtos {
 
     public record CoachingDto(
             @JsonProperty("readiness_score") int readinessScore,
+            @JsonProperty("readiness_level") String readinessLevel,
+            @JsonProperty("readiness_source") String readinessSource,
             List<BadgeDto> badges,
             String headline,
             @JsonProperty("training_tips") List<String> trainingTips,
@@ -100,6 +102,7 @@ public final class ApiDtos {
             Integer stress,
             @JsonProperty("spo2_avg") Double spo2Avg,
             @JsonProperty("spo2_min") Double spo2Min,
+            @JsonProperty("spo2_sleep") Double spo2Sleep,
             @JsonProperty("bb_max") Integer bbMax,
             @JsonProperty("bb_latest") Integer bbLatest,
             @JsonProperty("bb_charged") Integer bbCharged,
@@ -107,10 +110,26 @@ public final class ApiDtos {
     ) {
     }
 
+    public record Vo2MaxRankDto(
+            double value,
+            String level,
+            @JsonProperty("level_zh") String levelZh,
+            @JsonProperty("percentile_label") String percentileLabel,
+            @JsonProperty("age_group") String ageGroup,
+            String gender,
+            @JsonProperty("fair_min") double fairMin,
+            @JsonProperty("good_min") double goodMin,
+            @JsonProperty("excellent_min") double excellentMin,
+            @JsonProperty("superior_min") double superiorMin,
+            @JsonProperty("gauge_pct") double gaugePct
+    ) {
+    }
+
     public record VitalsDto(
             TimelineRowDto latest,
             TimelineRowDto previous,
             @JsonProperty("vo2_max") Double vo2Max,
+            @JsonProperty("vo2_rank") Vo2MaxRankDto vo2Rank,
             @JsonProperty("fitness_age") Double fitnessAge,
             @JsonProperty("chronological_age") Integer chronologicalAge,
             @JsonProperty("stress_today") Integer stressToday,

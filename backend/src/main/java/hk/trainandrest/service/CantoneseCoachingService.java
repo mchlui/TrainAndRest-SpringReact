@@ -16,29 +16,28 @@ import java.util.Locale;
 @Service
 public class CantoneseCoachingService {
 
+    public record GarminTrainingReadiness(
+            int score,
+            String level,
+            Integer recoveryTimeMins
+    ) {
+    }
+
     public CoachingDto generateCoaching(
             TimelineRowDto latestW,
             TimelineRowDto prevW,
+            List<TimelineRowDto> timeline,
             HrvSummaryDto hrvToday,
             SleepSummaryDto sleepToday,
             BodyBatteryDayDto bbToday,
             Integer stressToday,
-            ActivityDto activity
+            ActivityDto activity,
+            GarminTrainingReadiness nativeReadiness
     ) {
-        int score = 70;
         List<BadgeDto> badges = new ArrayList<>();
 
         Double tsb = latestW != null ? latestW.tsb() : null;
         Double acwr = latestW != null ? latestW.acwr() : null;
-        if (tsb != null) {
-            if (tsb >= -10) {
-                score += 6;
-            } else if (tsb < -20) {
-                score -= 10;
-            } else if (tsb < -14) {
-                score -= 5;
-            }
-        }
 
         // HRV assessment
         Double hrvVal = (hrvToday != null && hrvToday.lastNightAvg() != null)
@@ -52,10 +51,8 @@ public class CantoneseCoachingService {
                 && hrvVal >= balLow && hrvVal <= (balHigh != null ? balHigh : 999.0);
 
         if ("BALANCED".equalsIgnoreCase(hrvStatus) || withinBand) {
-            score += 10;
             badges.add(new BadgeDto("HRV 處於平衡區", "good"));
         } else if ("UNBALANCED".equalsIgnoreCase(hrvStatus)) {
-            score -= 6;
             String badgeTxt = "HRV 未平衡";
             if (balLow != null && hrvVal != null && hrvVal < balLow) {
                 int diff = (int) Math.round(balLow - hrvVal);
@@ -63,7 +60,6 @@ public class CantoneseCoachingService {
             }
             badges.add(new BadgeDto(badgeTxt, "warn"));
         } else if ("LOW".equalsIgnoreCase(hrvStatus) || "POOR".equalsIgnoreCase(hrvStatus)) {
-            score -= 14;
             badges.add(new BadgeDto("HRV 偏低需休息", "bad"));
         }
 
@@ -74,30 +70,27 @@ public class CantoneseCoachingService {
         if (sleepScore != null && sleepScore > 0) {
             int sInt = (int) Math.round(sleepScore);
             if (sleepScore >= 80) {
-                score += 8;
                 badges.addFirst(new BadgeDto("睡眠高質 (" + sInt + "分)", "good"));
-            } else if (sleepScore >= 65) {
-                score += 2;
-            } else {
-                score -= 10;
+            } else if (sleepScore < 65) {
                 badges.addFirst(new BadgeDto("睡眠不足 (" + sInt + "分)", "warn"));
             }
         }
 
-        // Body Battery & Stress
-        Integer bbPeak = bbToday != null ? bbToday.max() : null;
-        if (bbPeak != null) {
-            if (bbPeak >= 85) {
-                score += 4;
-            } else if (bbPeak < 60) {
-                score -= 8;
-            }
+        // Readiness Score: prefer Garmin native Training Readiness; otherwise Garmin 6-factor model (1-100)
+        int score;
+        String readinessLevel;
+        String readinessSource;
+        if (nativeReadiness != null && nativeReadiness.score() >= 1 && nativeReadiness.score() <= 100) {
+            score = nativeReadiness.score();
+            readinessLevel = normalizeGarminLevel(nativeReadiness.level(), score);
+            readinessSource = "garmin_native";
+        } else {
+            score = computeGarminSixFactorReadiness(
+                    latestW, timeline, hrvVal, balLow, balHigh, hrvStatus, withinBand, sleepScore, bbToday, stressToday
+            );
+            readinessLevel = levelFromGarminScore(score);
+            readinessSource = "garmin_model";
         }
-        if (stressToday != null && stressToday <= 25) {
-            score += 2;
-        }
-
-        score = Math.max(25, Math.min(98, score));
 
         // Executive Cantonese Headline
         List<String> parts = new ArrayList<>();
@@ -125,10 +118,12 @@ public class CantoneseCoachingService {
             parts.add("不過 Garmin 顯示 HRV（" + Math.round(hrvVal) + " ms）仲係「未平衡」（個人平衡帶 "
                     + Math.round(balLow) + "–" + (balHigh != null ? Math.round(balHigh) : "—")
                     + " ms），今日最啱輕鬆有氧恢復或者唞多陣，唔好急住摧谷高強度");
-        } else if (score >= 78) {
+        } else if (score >= 75) {
             parts.add("身體恢復訊號相當理想，今日可以按計劃進行正常有氧或中強度訓練！");
+        } else if (score >= 50) {
+            parts.add("身體仲消化緊近期訓練負荷，建議今日以 Z1–Z2 輕鬆有氧或中等強度為主");
         } else {
-            parts.add("身體仲消化緊近期訓練負荷，建議今日以 Z1–Z2 輕鬆活動或主動伸展為主");
+            parts.add("恢復未完全到位，建議今日以主動伸展或休息為主，避免硬谷高強度");
         }
 
         String headline;
@@ -199,11 +194,162 @@ public class CantoneseCoachingService {
 
         return new CoachingDto(
                 score,
+                readinessLevel,
+                readinessSource,
                 badges.size() > 3 ? badges.subList(0, 3) : badges,
                 headline,
                 trainingTips,
                 recoveryTips,
                 techniqueTips
         );
+    }
+
+    /**
+     * Garmin-aligned 6-factor Training Readiness model (1–100 scale):
+     * 1. Last Night Sleep Score (25%)
+     * 2. HRV Status & Baseline Position (20%)
+     * 3. Acute Load / ACWR & Form TSB (20%)
+     * 4. Sleep History over recent 3–7 days (15%)
+     * 5. Stress History over recent 3 days (10%)
+     * 6. Recovery Reserve / Body Battery Peak (10%)
+     */
+    private int computeGarminSixFactorReadiness(
+            TimelineRowDto latestW,
+            List<TimelineRowDto> timeline,
+            Double hrvVal,
+            Double balLow,
+            Double balHigh,
+            String hrvStatus,
+            boolean withinBand,
+            Double sleepScore,
+            BodyBatteryDayDto bbToday,
+            Integer stressToday
+    ) {
+        double weightedSum = 0.0;
+        double totalWeight = 0.0;
+
+        // 1. Last night sleep score (25%)
+        if (sleepScore != null && sleepScore > 0) {
+            weightedSum += clamp(sleepScore, 1, 100) * 0.25;
+            totalWeight += 0.25;
+        }
+
+        // 2. HRV status & position within personal balanced band (20%)
+        Double hrvFactor = null;
+        if ("BALANCED".equalsIgnoreCase(hrvStatus) || withinBand) {
+            if (hrvVal != null && balLow != null && balHigh != null && balHigh > balLow) {
+                double ratio = clamp((hrvVal - balLow) / (balHigh - balLow), 0.0, 1.0);
+                hrvFactor = 78.0 + ratio * 18.0; // 78–96 inside balanced band
+            } else {
+                hrvFactor = 86.0;
+            }
+        } else if ("UNBALANCED".equalsIgnoreCase(hrvStatus)) {
+            hrvFactor = 48.0;
+        } else if ("LOW".equalsIgnoreCase(hrvStatus)) {
+            hrvFactor = 30.0;
+        } else if ("POOR".equalsIgnoreCase(hrvStatus)) {
+            hrvFactor = 18.0;
+        }
+        if (hrvFactor != null) {
+            weightedSum += hrvFactor * 0.20;
+            totalWeight += 0.20;
+        }
+
+        // 3. Acute Load (ACWR & TSB) (20%)
+        if (latestW != null && (latestW.acwr() > 0 || latestW.ctl() > 0)) {
+            double acwr = latestW.acwr();
+            double tsb = latestW.tsb();
+            double loadFactor;
+            if (acwr <= 0) {
+                loadFactor = 75.0;
+            } else if (acwr >= 0.8 && acwr <= 1.2) {
+                loadFactor = 90.0;
+            } else if (acwr > 1.2 && acwr <= 1.35) {
+                loadFactor = 72.0;
+            } else if (acwr > 1.35 && acwr <= 1.5) {
+                loadFactor = 52.0;
+            } else if (acwr > 1.5) {
+                loadFactor = 30.0;
+            } else {
+                // acwr < 0.8 (very fresh / low recent load)
+                loadFactor = 84.0;
+            }
+            if (tsb < -20) loadFactor -= 18.0;
+            else if (tsb < -12) loadFactor -= 8.0;
+            else if (tsb >= 0 && tsb <= 12) loadFactor += 4.0;
+
+            weightedSum += clamp(loadFactor, 10, 98) * 0.20;
+            totalWeight += 0.20;
+        }
+
+        // 4. Sleep History over past 3–7 days (15%)
+        List<Double> sleepHist = new ArrayList<>();
+        if (timeline != null) {
+            int start = Math.max(0, timeline.size() - 7);
+            for (int i = start; i < timeline.size(); i++) {
+                Double s = timeline.get(i).sleepScore();
+                if (s != null && s > 0) sleepHist.add(s);
+            }
+        }
+        if (!sleepHist.isEmpty()) {
+            double avgSleep = sleepHist.stream().mapToDouble(Double::doubleValue).average().orElse(70.0);
+            weightedSum += clamp(avgSleep, 1, 100) * 0.15;
+            totalWeight += 0.15;
+        }
+
+        // 5. Stress History over recent 3 days (10%) — Garmin uses 3-day stress history
+        List<Integer> stressHist = new ArrayList<>();
+        if (timeline != null) {
+            int start = Math.max(0, timeline.size() - 3);
+            for (int i = start; i < timeline.size(); i++) {
+                Integer st = timeline.get(i).stress();
+                if (st != null && st > 0) stressHist.add(st);
+            }
+        }
+        if (stressHist.isEmpty() && stressToday != null && stressToday > 0) {
+            stressHist.add(stressToday);
+        }
+        if (!stressHist.isEmpty()) {
+            double avgStress = stressHist.stream().mapToInt(Integer::intValue).average().orElse(25.0);
+            // Lower waking stress -> higher readiness (stress 10 -> ~96, 25 -> ~80, 50 -> ~50, 75 -> ~20)
+            double stressFactor = clamp(108.0 - avgStress * 1.15, 10.0, 98.0);
+            weightedSum += stressFactor * 0.10;
+            totalWeight += 0.10;
+        }
+
+        // 6. Recovery Reserve / Body Battery Peak (10%)
+        Integer bbPeak = bbToday != null ? bbToday.max() : (latestW != null ? latestW.bbMax() : null);
+        if (bbPeak != null && bbPeak > 0) {
+            weightedSum += clamp(bbPeak, 5, 100) * 0.10;
+            totalWeight += 0.10;
+        }
+
+        if (totalWeight <= 0.0) {
+            return 70;
+        }
+        return (int) Math.round(clamp(weightedSum / totalWeight, 1.0, 100.0));
+    }
+
+    static String levelFromGarminScore(int score) {
+        if (score >= 95) return "PRIME";
+        if (score >= 75) return "HIGH";
+        if (score >= 50) return "MODERATE";
+        if (score >= 25) return "LOW";
+        return "POOR";
+    }
+
+    private static String normalizeGarminLevel(String raw, int score) {
+        if (raw == null || raw.isBlank()) {
+            return levelFromGarminScore(score);
+        }
+        String u = raw.trim().toUpperCase(Locale.ROOT);
+        if (u.equals("PRIME") || u.equals("HIGH") || u.equals("MODERATE") || u.equals("LOW") || u.equals("POOR")) {
+            return u;
+        }
+        return levelFromGarminScore(score);
+    }
+
+    private static double clamp(double val, double min, double max) {
+        return Math.max(min, Math.min(max, val));
     }
 }
