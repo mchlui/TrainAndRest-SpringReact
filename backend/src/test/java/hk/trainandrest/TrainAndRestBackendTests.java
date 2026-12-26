@@ -111,9 +111,31 @@ class TrainAndRestBackendTests {
                 }
                 """);
 
+        JsonNode paceCurves = objectMapper.readTree("""
+                {
+                  "list": [{
+                    "id": "all",
+                    "distance": [5000, 10000, 21097.5, 42195],
+                    "values": [1320, 2760, 6120, 18634],
+                    "activity_id": ["i1", "i2", "i3", "i4"]
+                  }],
+                  "activities": {
+                    "i2": {"id": "i2", "start_date_local": "2026-03-15T07:00:00", "distance": 21300.0, "elapsed_time": 6150},
+                    "i3": {"id": "i3", "start_date_local": "2026-01-18T06:30:00", "distance": 21300.0, "elapsed_time": 6150},
+                    "i4": {"id": "i4", "start_date_local": "2024-01-21T06:00:00", "distance": 42850.0, "elapsed_time": 18933}
+                  }
+                }
+                """);
+
+        List<JsonNode> historyActs = List.of(
+                objectMapper.readTree("{\"id\":\"s1\",\"type\":\"OpenWaterSwim\",\"start_date_local\":\"2025-10-19T07:00:00\",\"distance\":1920.0,\"elapsed_time\":2520}"),
+                objectMapper.readTree("{\"id\":\"b1\",\"type\":\"Ride\",\"start_date_local\":\"2025-10-19T07:47:00\",\"distance\":90100.0,\"elapsed_time\":10800}"),
+                objectMapper.readTree("{\"id\":\"r1\",\"type\":\"Run\",\"start_date_local\":\"2025-10-19T10:51:00\",\"distance\":21150.0,\"elapsed_time\":7800}")
+        );
+
         IntervalsRawBundle ivBundle = new IntervalsRawBundle(
                 true, null, "Asia/Hong_Kong", "2026-12-07", "2026-12-06", "2026-12-05",
-                profile, List.of(w1, w2), List.of(act)
+                profile, List.of(w1, w2), List.of(act), paceCurves, Map.of(), historyActs
         );
 
         Map<String, JsonNode> gmPayloads = Map.of(
@@ -140,6 +162,18 @@ class TrainAndRestBackendTests {
         assertNotNull(normal.vitals().vo2Rank());
         assertEquals("GOOD", normal.vitals().vo2Rank().level());
         assertEquals("位列同年齡同性別前 40%", normal.vitals().vo2Rank().percentileLabel());
+        assertNotNull(normal.vitals().runningPbs());
+        assertEquals(3, normal.vitals().runningPbs().size());
+        assertEquals("46:00", normal.vitals().runningPbs().get(0).timeClock());
+        assertEquals("2026-03-15", normal.vitals().runningPbs().get(0).date());
+        assertEquals("1:42:30", normal.vitals().runningPbs().get(1).timeClock());
+        assertEquals("5:15:33", normal.vitals().runningPbs().get(2).timeClock());
+        assertEquals(42.85, normal.vitals().runningPbs().get(2).actualDistanceKm());
+        assertNotNull(normal.vitals().triathlonPbs());
+        assertEquals(1, normal.vitals().triathlonPbs().size());
+        assertEquals("6:01:00", normal.vitals().triathlonPbs().get(0).timeClock());
+        assertEquals("09:00", normal.vitals().triathlonPbs().get(0).transitionsClock());
+        assertEquals("2025-10-19", normal.vitals().triathlonPbs().get(0).date());
         assertEquals(48.0, normal.activity().elevGainM());
         assertEquals("香港 跑步", normal.activity().name());
         assertTrue(normal.coaching().readinessScore() > 50);
@@ -156,6 +190,30 @@ class TrainAndRestBackendTests {
         assertEquals(84, nativeRes.coaching().readinessScore());
         assertEquals("HIGH", nativeRes.coaching().readinessLevel());
         assertEquals("garmin_native", nativeRes.coaching().readinessSource());
+
+        // When Garmin multisport_activities has an even faster 70.3 with child legs, prefer it
+        Map<String, JsonNode> gmWithTri = new java.util.LinkedHashMap<>(gmWithReadiness);
+        gmWithTri.put("multisport_activities", objectMapper.readTree("""
+                [{"activityId":999,"activityName":"IRONMAN 70.3","startTimeLocal":"2026-04-25 06:30:00","distance":113400.0,"elapsedDuration":20800.0,"duration":20800.0}]
+                """));
+        gmWithTri.put("multisport_pb_children", objectMapper.readTree("""
+                [
+                  {"activityTypeDTO":{"typeKey":"open_water_swimming"},"summaryDTO":{"distance":1900.0,"duration":2400.0}},
+                  {"activityTypeDTO":{"typeKey":"transition"},"summaryDTO":{"distance":100.0,"duration":300.0}},
+                  {"activityTypeDTO":{"typeKey":"cycling"},"summaryDTO":{"distance":90200.0,"duration":10200.0}},
+                  {"activityTypeDTO":{"typeKey":"transition"},"summaryDTO":{"distance":100.0,"duration":200.0}},
+                  {"activityTypeDTO":{"typeKey":"running"},"summaryDTO":{"distance":21100.0,"duration":7700.0}}
+                ]
+                """));
+        DashboardResponse garminTriRes = analyzerService.buildDashboardPayload(
+                ivBundle,
+                new GarminRawBundle(true, null, "https://personal.connectapi.garmin.com", gmWithTri),
+                false, false, "browser_local"
+        );
+        assertEquals("5:46:40", garminTriRes.vitals().triathlonPbs().get(0).timeClock());
+        assertEquals("2026-04-25", garminTriRes.vitals().triathlonPbs().get(0).date());
+        assertEquals("08:20", garminTriRes.vitals().triathlonPbs().get(0).transitionsClock());
+        assertEquals("40:00", garminTriRes.vitals().triathlonPbs().get(0).swim().timeClock());
 
         DashboardResponse anon = analyzerService.buildDashboardPayload(ivBundle, gmBundle, true, false, "browser_local");
         assertEquals("運動員（匿名分享）", anon.meta().athleteName());

@@ -13,6 +13,7 @@ interface VerdictHeroProps {
 
 export function VerdictHero({ coaching, data, anon, storedKeys, onOpenKeys }: VerdictHeroProps) {
   const [tipsExpanded, setTipsExpanded] = useState<boolean>(true);
+  const [pbMode, setPbMode] = useState<'run' | 'tri'>('run');
 
   const score = coaching?.readiness_score ?? 70;
   const level = coaching?.readiness_level || (
@@ -159,6 +160,110 @@ export function VerdictHero({ coaching, data, anon, storedKeys, onOpenKeys }: Ve
             )}
           </div>
         )}
+
+        {(v?.running_pbs?.length || v?.triathlon_pbs?.length) ? (
+          <div className="verdict-pb-block" id="verdict-pb-strip" aria-label="個人最佳紀錄 PB">
+            <div className="verdict-pb-toolbar">
+              <span className="verdict-metric-label">
+                {pbMode === 'run' ? '個人最佳紀錄（跑步 PB）' : '個人最佳紀錄（三項鐵人 70.3 PB）'}
+              </span>
+              <div className="segmented segmented-compact" role="group" aria-label="切換跑步或三鐵 PB">
+                <button
+                  type="button"
+                  className="seg-btn seg-btn-compact"
+                  id="seg-pb-run"
+                  data-active={pbMode === 'run'}
+                  onClick={() => setPbMode('run')}
+                >
+                  跑步 PB
+                </button>
+                <button
+                  type="button"
+                  className="seg-btn seg-btn-compact"
+                  id="seg-pb-tri"
+                  data-active={pbMode === 'tri'}
+                  onClick={() => setPbMode('tri')}
+                >
+                  三鐵 PB
+                </button>
+              </div>
+            </div>
+
+            {pbMode === 'run' ? (
+              <div className="verdict-pb-strip">
+                {(v?.running_pbs || []).map((pb) => (
+                  <div key={pb.key} className="verdict-pb-card">
+                    <div className="verdict-pb-head">
+                      <span className="verdict-metric-label">{pb.label}</span>
+                      <span className="verdict-pb-dist tabular">{pb.distance_km} km</span>
+                    </div>
+                    <div className="verdict-pb-main tabular">
+                      <strong>{pb.time_clock}</strong>
+                      {pb.seconds ? <span className="verdict-pb-pace">{pb.pace}/km</span> : null}
+                    </div>
+                    <div className="verdict-metric-note tabular">
+                      {pb.seconds
+                        ? pb.date
+                          ? `達成日期 ${pb.date}${
+                              pb.actual_distance_km
+                                ? ` · 全程 ${pb.actual_distance_km} km`
+                                : ' · Intervals.icu'
+                            }`
+                          : 'Intervals.icu 最佳紀錄'
+                        : '未有該距離紀錄'}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="verdict-tri-strip">
+                {(v?.triathlon_pbs || []).map((tpb) => (
+                  <div key={tpb.key} className="verdict-tri-card">
+                    <div className="verdict-tri-summary">
+                      <div className="verdict-pb-head">
+                        <span className="verdict-metric-label">{tpb.label}</span>
+                        <span className="verdict-pb-dist tabular">
+                          {tpb.actual_distance_km ? `${tpb.actual_distance_km} km` : `${tpb.distance_km} km`}
+                        </span>
+                      </div>
+                      <div className="verdict-pb-main tabular">
+                        <strong>{tpb.time_clock}</strong>
+                        {tpb.transitions_clock ? (
+                          <span className="verdict-pb-pace">含換項 {tpb.transitions_clock}</span>
+                        ) : null}
+                      </div>
+                      <div className="verdict-metric-note tabular">
+                        {tpb.seconds
+                          ? `達成日期 ${tpb.date || '—'} · 游＋踩＋跑總完賽時間`
+                          : '未於 Intervals.icu 偵測到 70.3 三項連續紀錄'}
+                      </div>
+                    </div>
+
+                    {tpb.swim && tpb.bike && tpb.run && (
+                      <div className="verdict-tri-legs tabular">
+                        <div className="tri-leg-tile">
+                          <span className="verdict-metric-label">游泳 {tpb.swim.distance_km} km</span>
+                          <strong>{tpb.swim.time_clock}</strong>
+                          <span className="verdict-metric-note">{tpb.swim.pace_or_speed}</span>
+                        </div>
+                        <div className="tri-leg-tile">
+                          <span className="verdict-metric-label">單車 {tpb.bike.distance_km} km</span>
+                          <strong>{tpb.bike.time_clock}</strong>
+                          <span className="verdict-metric-note">{tpb.bike.pace_or_speed}</span>
+                        </div>
+                        <div className="tri-leg-tile">
+                          <span className="verdict-metric-label">跑步 {tpb.run.distance_km} km</span>
+                          <strong>{tpb.run.time_clock}</strong>
+                          <span className="verdict-metric-note">{tpb.run.pace_or_speed}</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : null}
       </div>
 
       {hasTips && tipsExpanded && coaching && (

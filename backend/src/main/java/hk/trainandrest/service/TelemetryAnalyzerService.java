@@ -7,7 +7,9 @@ import hk.trainandrest.client.IntervalsApiClient.IntervalsRawBundle;
 import hk.trainandrest.model.ApiDtos.*;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -238,6 +240,12 @@ public class TelemetryAnalyzerService {
             rawGender = fitAgeRaw.get("gender").asText("");
         }
         Vo2MaxRankDto vo2Rank = computeGarminVo2Rank(vo2Precise, rawChronoAge, rawGender, anonymous);
+        List<RunningPbDto> runningPbs = extractRunningPbs(ivRaw.paceCurves(), ivRaw.pbActivities());
+        List<TriathlonPbDto> triathlonPbs = extractTriathlonPbs(
+                garminOk ? gmRaw.get("multisport_activities") : null,
+                garminOk ? gmRaw.get("multisport_pb_children") : null,
+                ivRaw.historyActivities()
+        );
 
         JsonNode dsToday = dsMap.get(todayStr);
         String rawSync = dsToday != null
@@ -317,6 +325,8 @@ public class TelemetryAnalyzerService {
                 prevW,
                 vo2Precise,
                 vo2Rank,
+                runningPbs,
+                triathlonPbs,
                 fitnessAge,
                 chronoAge,
                 stressToday,
@@ -337,6 +347,453 @@ public class TelemetryAnalyzerService {
                 new DayPairDto<>(bbToday, bbYest),
                 primaryActivity
         );
+    }
+
+    /**
+     * Detects IRONMAN 70.3 (Half Ironman, 113 km) PB from both:
+     * 1. Garmin Connect Personal API multi_sport activities (+ child Swim/Bike/Run legs)
+     * 2. Intervals.icu historical activities (same-day Swim -> Bike -> Run combos)
+     * Picks the fastest valid 70.3 finish time across both sources.
+     */
+    static List<TriathlonPbDto> extractTriathlonPbs(
+            JsonNode garminMultisport,
+            JsonNode garminChildren,
+            List<JsonNode> historyActivities
+    ) {
+        TriathlonPbDto empty703 = new TriathlonPbDto(
+                "70.3", "70.3 半超鐵 PB", 113.0, null, null, "—", null, null, null, null, null
+        );
+
+        TriathlonPbDto fromGarmin = extractGarmin703Pb(garminMultisport, garminChildren);
+        TriathlonPbDto fromIntervals = extractIntervals703Pb(historyActivities);
+
+        TriathlonPbDto winner = null;
+        if (fromGarmin != null && fromIntervals != null) {
+            // Prefer Garmin when dates match (exact watch multisport time), otherwise fastest valid 70.3
+            if (Objects.equals(fromGarmin.date(), fromIntervals.date())) {
+                winner = new TriathlonPbDto(
+                        fromGarmin.key(),
+                        fromGarmin.label(),
+                        fromGarmin.distanceKm(),
+                        fromGarmin.actualDistanceKm(),
+                        fromGarmin.seconds(),
+                        fromGarmin.timeClock(),
+                        firstNonNull(fromGarmin.transitionsClock(), fromIntervals.transitionsClock()),
+                        fromGarmin.date(),
+                        firstNonNull(fromGarmin.swim(), fromIntervals.swim()),
+                        firstNonNull(fromGarmin.bike(), fromIntervals.bike()),
+                        firstNonNull(fromGarmin.run(), fromIntervals.run())
+                );
+            } else {
+                winner = fromGarmin.seconds() <= fromIntervals.seconds() ? fromGarmin : fromIntervals;
+            }
+        } else {
+            winner = fromGarmin != null ? fromGarmin : fromIntervals;
+        }
+        return List.of(winner != null ? winner : empty703);
+    }
+
+    private static TriathlonPbDto extractGarmin703Pb(JsonNode multisportArr, JsonNode childrenArr) {
+        if (multisportArr == null || !multisportArr.isArray()) {
+            return null;
+        }
+        JsonNode best = null;
+        double bestSecs = Double.MAX_VALUE;
+        for (JsonNode act : multisportArr) {
+            if (act == null || !act.isObject()) continue;
+            double distM = Optional.ofNullable(numDouble(act, "distance")).orElse(0.0);
+            String name = act.path("activityName").asText("").toLowerCase(Locale.ROOT);
+            boolean is703 = (distM >= 90_000.0 && distM <= 132_000.0)
+                    || name.contains("70.3")
+                    || name.contains("113")
+                    || name.contains("half iron")
+                    || name.contains("半超");
+            if (!is703) continue;
+            Double secsObj = firstNonNull(numDouble(act, "elapsedDuration"), numDouble(act, "duration"));
+            if (secsObj != null && secsObj > 0 && secsObj < bestSecs) {
+                bestSecs = secsObj;
+                best = act;
+            }
+        }
+        if (best == null) {
+            return null;
+        }
+
+        int totalSec = (int) Math.round(bestSecs);
+        double distM = Optional.ofNullable(numDouble(best, "distance")).orElse(0.0);
+        String rawStart = best.path("startTimeLocal").asText("");
+        String dateStr = rawStart.length() >= 10 ? rawStart.substring(0, 10) : null;
+
+        TriathlonLegDto swim = null;
+        TriathlonLegDto bike = null;
+        TriathlonLegDto run = null;
+        double transSecsSum = 0.0;
+
+        if (childrenArr != null && childrenArr.isArray()) {
+            for (JsonNode ch : childrenArr) {
+                if (ch == null || !ch.isObject()) continue;
+                String typeKey = firstNonBlank(
+                        ch.path("activityTypeDTO").path("typeKey").asText(""),
+                        ch.path("activityType").path("typeKey").asText("")
+                ).toLowerCase(Locale.ROOT);
+                JsonNode summary = ch.has("summaryDTO") && ch.get("summaryDTO").isObject()
+                        ? ch.get("summaryDTO")
+                        : ch;
+                double cDist = Optional.ofNullable(numDouble(summary, "distance")).orElse(0.0);
+                Double cSecsObj = firstNonNull(numDouble(summary, "duration"), numDouble(summary, "elapsedDuration"));
+                if (cSecsObj == null || cSecsObj <= 0) continue;
+
+                if (typeKey.contains("transition")) {
+                    transSecsSum += cSecsObj;
+                } else if (typeKey.contains("swim")) {
+                    swim = new TriathlonLegDto(
+                            round2(cDist / 1000.0),
+                            (int) Math.round(cSecsObj),
+                            fmtDurationClock(cSecsObj),
+                            fmtSwimPace100m(cDist, cSecsObj)
+                    );
+                } else if (typeKey.contains("cycl") || typeKey.contains("bik") || typeKey.contains("ride")) {
+                    bike = new TriathlonLegDto(
+                            round2(cDist / 1000.0),
+                            (int) Math.round(cSecsObj),
+                            fmtDurationClock(cSecsObj),
+                            fmtBikeSpeedKmh(cDist, cSecsObj)
+                    );
+                } else if (typeKey.contains("run")) {
+                    run = new TriathlonLegDto(
+                            round2(cDist / 1000.0),
+                            (int) Math.round(cSecsObj),
+                            fmtDurationClock(cSecsObj),
+                            cDist > 0 ? fmtPace(cDist / cSecsObj) + "/km" : "—"
+                    );
+                }
+            }
+        }
+
+        if (transSecsSum <= 0 && swim != null && bike != null && run != null) {
+            int legsSum = swim.seconds() + bike.seconds() + run.seconds();
+            if (totalSec > legsSum) {
+                transSecsSum = totalSec - legsSum;
+            }
+        }
+
+        return new TriathlonPbDto(
+                "70.3",
+                "70.3 半超鐵 PB",
+                113.0,
+                distM > 0 ? round2(distM / 1000.0) : null,
+                totalSec,
+                fmtDurationClock((double) totalSec),
+                transSecsSum > 0 ? fmtDurationClock(transSecsSum) : null,
+                dateStr,
+                swim,
+                bike,
+                run
+        );
+    }
+
+    private static TriathlonPbDto extractIntervals703Pb(List<JsonNode> historyActivities) {
+        if (historyActivities == null || historyActivities.isEmpty()) {
+            return null;
+        }
+
+        record LegItem(String kind, LocalDateTime start, double distM, double secs) {
+            LocalDateTime end() {
+                return start.plusSeconds(Math.round(secs));
+            }
+        }
+
+        Map<String, List<LegItem>> byDate = new LinkedHashMap<>();
+        TriathlonPbDto bestSingle703 = null;
+
+        for (JsonNode act : historyActivities) {
+            if (act == null || !act.isObject()) continue;
+            String type = act.path("type").asText("").trim();
+            String typeLower = type.toLowerCase(Locale.ROOT);
+            double distM = Optional.ofNullable(numDouble(act, "distance")).orElse(0.0);
+            Double secsObj = firstNonNull(
+                    numDouble(act, "recording_time"),
+                    firstNonNull(numDouble(act, "elapsed_time"), numDouble(act, "moving_time"))
+            );
+            if (distM <= 0 || secsObj == null || secsObj <= 0) continue;
+
+            String rawStart = act.path("start_date_local").asText("");
+            LocalDateTime startDt = parseLocalStart(rawStart);
+            if (startDt == null) continue;
+            String dateStr = rawStart.substring(0, 10);
+
+            if ((typeLower.contains("triathlon") || typeLower.contains("multisport"))
+                    && distM >= 90_000.0 && distM <= 132_000.0) {
+                int secsInt = (int) Math.round(secsObj);
+                if (bestSingle703 == null || secsInt < bestSingle703.seconds()) {
+                    bestSingle703 = new TriathlonPbDto(
+                            "70.3", "70.3 半超鐵 PB", 113.0, round2(distM / 1000.0),
+                            secsInt, fmtDurationClock((double) secsInt), null, dateStr, null, null, null
+                    );
+                }
+                continue;
+            }
+
+            String kind = null;
+            if (typeLower.contains("swim") && distM >= 800.0 && distM <= 3500.0) {
+                kind = "swim";
+            } else if ((typeLower.contains("ride") || typeLower.contains("cycl") || typeLower.contains("bike"))
+                    && !typeLower.contains("ebike")
+                    && distM >= 70_000.0 && distM <= 105_000.0) {
+                kind = "bike";
+            } else if (typeLower.contains("run") && distM >= 17_500.0 && distM <= 25_000.0) {
+                kind = "run";
+            }
+            if (kind != null) {
+                byDate.computeIfAbsent(dateStr, k -> new ArrayList<>())
+                        .add(new LegItem(kind, startDt, distM, secsObj));
+            }
+        }
+
+        TriathlonPbDto bestCombo703 = null;
+        for (Map.Entry<String, List<LegItem>> entry : byDate.entrySet()) {
+            String dateStr = entry.getKey();
+            List<LegItem> legs = entry.getValue();
+            List<LegItem> swims = legs.stream().filter(l -> "swim".equals(l.kind())).toList();
+            List<LegItem> bikes = legs.stream().filter(l -> "bike".equals(l.kind())).toList();
+            List<LegItem> runs = legs.stream().filter(l -> "run".equals(l.kind())).toList();
+            if (swims.isEmpty() || bikes.isEmpty() || runs.isEmpty()) continue;
+
+            for (LegItem sw : swims) {
+                for (LegItem bk : bikes) {
+                    long gap1Sec = Duration.between(sw.end(), bk.start()).getSeconds();
+                    if (!bk.start().isAfter(sw.start()) || gap1Sec < -600 || gap1Sec > 5400) continue;
+                    for (LegItem rn : runs) {
+                        long gap2Sec = Duration.between(bk.end(), rn.start()).getSeconds();
+                        if (!rn.start().isAfter(bk.start()) || gap2Sec < -600 || gap2Sec > 5400) continue;
+
+                        long spanSec = Duration.between(sw.start(), rn.end()).getSeconds();
+                        long sumLegsSec = Math.round(sw.secs() + bk.secs() + rn.secs());
+                        int totalSec = (int) Math.max(spanSec, sumLegsSec);
+                        int transSec = (int) Math.max(0, totalSec - sumLegsSec);
+                        double totalKm = round2((sw.distM() + bk.distM() + rn.distM()) / 1000.0);
+
+                        if (bestCombo703 == null || totalSec < bestCombo703.seconds()) {
+                            TriathlonLegDto swimDto = new TriathlonLegDto(
+                                    round2(sw.distM() / 1000.0),
+                                    (int) Math.round(sw.secs()),
+                                    fmtDurationClock(sw.secs()),
+                                    fmtSwimPace100m(sw.distM(), sw.secs())
+                            );
+                            TriathlonLegDto bikeDto = new TriathlonLegDto(
+                                    round2(bk.distM() / 1000.0),
+                                    (int) Math.round(bk.secs()),
+                                    fmtDurationClock(bk.secs()),
+                                    fmtBikeSpeedKmh(bk.distM(), bk.secs())
+                            );
+                            TriathlonLegDto runDto = new TriathlonLegDto(
+                                    round2(rn.distM() / 1000.0),
+                                    (int) Math.round(rn.secs()),
+                                    fmtDurationClock(rn.secs()),
+                                    fmtPace(rn.distM() / rn.secs()) + "/km"
+                            );
+                            bestCombo703 = new TriathlonPbDto(
+                                    "70.3",
+                                    "70.3 半超鐵 PB",
+                                    113.0,
+                                    totalKm,
+                                    totalSec,
+                                    fmtDurationClock((double) totalSec),
+                                    transSec > 0 ? fmtDurationClock((double) transSec) : null,
+                                    dateStr,
+                                    swimDto,
+                                    bikeDto,
+                                    runDto
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        return bestCombo703 != null ? bestCombo703 : bestSingle703;
+    }
+
+    private static LocalDateTime parseLocalStart(String raw) {
+        if (raw == null || raw.length() < 16) return null;
+        try {
+            String normalized = raw.trim().replace(" ", "T");
+            if (normalized.length() >= 19) {
+                return LocalDateTime.parse(normalized.substring(0, 19));
+            }
+            return LocalDateTime.parse(normalized.substring(0, 16) + ":00");
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static String fmtSwimPace100m(double distM, double secs) {
+        if (distM <= 0 || secs <= 0) return "—";
+        double secPer100 = secs / (distM / 100.0);
+        int mins = (int) (secPer100 / 60);
+        int s = (int) Math.round(secPer100 % 60);
+        if (s == 60) {
+            mins += 1;
+            s = 0;
+        }
+        return String.format("%d:%02d/100m", mins, s);
+    }
+
+    private static String fmtBikeSpeedKmh(double distM, double secs) {
+        if (distM <= 0 || secs <= 0) return "—";
+        double kmh = (distM / 1000.0) / (secs / 3600.0);
+        return String.format(Locale.US, "%.1f km/h", kmh);
+    }
+
+    /**
+     * Extracts 10K, Half Marathon (21.1K), and Full Marathon (42.2K) running PBs from Intervals.icu pace-curves JSON.
+     * For race-distance PB activities (within 98%-108% of target distance), uses the activity's full watch time
+     * (recording_time / elapsed_time) so marathon/half/10K times match Garmin watch finish times.
+     */
+    static List<RunningPbDto> extractRunningPbs(JsonNode paceCurves, Map<String, JsonNode> pbActivities) {
+        record PbTarget(String key, String label, double meters, double km, double tolMeters) {
+        }
+        List<PbTarget> targets = List.of(
+                new PbTarget("10k", "10K PB", 10000.0, 10.0, 120.0),
+                new PbTarget("hm", "半馬 PB", 21097.5, 21.1, 180.0),
+                new PbTarget("fm", "全馬 PB", 42195.0, 42.2, 300.0)
+        );
+
+        List<RunningPbDto> out = new ArrayList<>();
+        if (paceCurves == null || paceCurves.isNull()) {
+            for (PbTarget t : targets) {
+                out.add(new RunningPbDto(t.key(), t.label(), t.km(), null, null, "—", "—", null));
+            }
+            return out;
+        }
+
+        // Format 1: DataCurveSetPaceCurve { list: [ { distance: [...], values: [...], activity_id: [...] } ], activities: { id: {...} } }
+        JsonNode listNode = paceCurves.get("list");
+        if (listNode != null && listNode.isArray() && !listNode.isEmpty()) {
+            JsonNode curve = listNode.get(0);
+            for (JsonNode c : listNode) {
+                if ("all".equalsIgnoreCase(c.path("id").asText(""))) {
+                    curve = c;
+                    break;
+                }
+            }
+            JsonNode dists = curve.get("distance");
+            JsonNode vals = curve.get("values");
+            JsonNode actIds = curve.get("activity_id");
+            JsonNode actsMap = paceCurves.get("activities");
+
+            if (dists != null && dists.isArray() && vals != null && vals.isArray()) {
+                int len = Math.min(dists.size(), vals.size());
+                for (PbTarget t : targets) {
+                    int bestIdx = -1;
+                    double bestDiff = Double.MAX_VALUE;
+                    for (int i = 0; i < len; i++) {
+                        double d = dists.get(i).asDouble(-1);
+                        double diff = Math.abs(d - t.meters());
+                        if (d > 0 && diff <= t.tolMeters() && diff < bestDiff) {
+                            double rawVal = vals.get(i).asDouble(0);
+                            if (rawVal > 0) {
+                                bestDiff = diff;
+                                bestIdx = i;
+                            }
+                        }
+                    }
+                    if (bestIdx >= 0) {
+                        double d = dists.get(bestIdx).asDouble(t.meters());
+                        double rawVal = vals.get(bestIdx).asDouble(0);
+                        double rawSecs = rawVal > 20.0 ? rawVal : (d / rawVal);
+                        // Scale bucket distance cleanly to exact official distance as baseline
+                        double scaledSecs = d > 0 ? rawSecs * (t.meters() / d) : rawSecs;
+
+                        String pbDate = null;
+                        JsonNode actNode = null;
+                        if (actIds != null && actIds.isArray() && bestIdx < actIds.size()) {
+                            String actId = actIds.get(bestIdx).asText("");
+                            if (!actId.isEmpty()) {
+                                if (pbActivities != null && pbActivities.containsKey(actId)) {
+                                    actNode = pbActivities.get(actId);
+                                } else if (actsMap != null && actsMap.isObject() && actsMap.has(actId)) {
+                                    actNode = actsMap.get(actId);
+                                }
+                                if (actNode != null) {
+                                    String rawStart = actNode.path("start_date_local").asText("");
+                                    if (rawStart.length() >= 10) {
+                                        pbDate = rawStart.substring(0, 10);
+                                    }
+                                }
+                            }
+                        }
+
+                        // Prefer exact Garmin watch full-run time when the PB activity is a run of this distance
+                        Double actDist = numDouble(actNode, "distance");
+                        Double watchSecs = firstNonNull(
+                                numDouble(actNode, "recording_time"),
+                                firstNonNull(numDouble(actNode, "elapsed_time"), numDouble(actNode, "moving_time"))
+                        );
+                        boolean isMatchingDistanceRun = actDist != null && watchSecs != null && watchSecs > 0
+                                && actDist >= t.meters() * 0.98
+                                && actDist <= t.meters() * 1.08;
+
+                        double finalSecs = isMatchingDistanceRun ? watchSecs : scaledSecs;
+                        double paceDist = isMatchingDistanceRun ? actDist : t.meters();
+                        Double actualDistKm = isMatchingDistanceRun ? round2(actDist / 1000.0) : null;
+                        int secsInt = (int) Math.round(finalSecs);
+                        double speedMps = finalSecs > 0 ? (paceDist / finalSecs) : 0.0;
+
+                        out.add(new RunningPbDto(
+                                t.key(), t.label(), t.km(), actualDistKm, secsInt,
+                                fmtDurationClock((double) secsInt), fmtPace(speedMps), pbDate
+                        ));
+                    } else {
+                        out.add(new RunningPbDto(t.key(), t.label(), t.km(), null, null, "—", "—", null));
+                    }
+                }
+                return out;
+            }
+        }
+
+        // Format 2: Array of effort objects [{ distance, secs, speed, date }]
+        if (paceCurves.isArray()) {
+            for (PbTarget t : targets) {
+                JsonNode match = null;
+                double bestDiff = Double.MAX_VALUE;
+                for (JsonNode item : paceCurves) {
+                    double d = item.path("distance").asDouble(-1);
+                    double diff = Math.abs(d - t.meters());
+                    if (d > 0 && diff <= t.tolMeters() && diff < bestDiff) {
+                        bestDiff = diff;
+                        match = item;
+                    }
+                }
+                if (match != null) {
+                    Double secsVal = numDouble(match, "secs");
+                    Double speedVal = numDouble(match, "speed");
+                    double d = match.path("distance").asDouble(t.meters());
+                    if ((secsVal == null || secsVal <= 0) && speedVal != null && speedVal > 0) {
+                        secsVal = d / speedVal;
+                    }
+                    if (secsVal != null && secsVal > 0) {
+                        double scaledSecs = d > 0 ? secsVal * (t.meters() / d) : secsVal;
+                        int secsInt = (int) Math.round(scaledSecs);
+                        double mps = (speedVal != null && speedVal > 0) ? speedVal : (t.meters() / scaledSecs);
+                        String rawDate = match.path("date").asText("");
+                        String pbDate = rawDate.length() >= 10 ? rawDate.substring(0, 10) : null;
+                        out.add(new RunningPbDto(
+                                t.key(), t.label(), t.km(), null, secsInt,
+                                fmtDurationClock((double) secsInt), fmtPace(mps), pbDate
+                        ));
+                        continue;
+                    }
+                }
+                out.add(new RunningPbDto(t.key(), t.label(), t.km(), null, null, "—", "—", null));
+            }
+            return out;
+        }
+
+        for (PbTarget t : targets) {
+            out.add(new RunningPbDto(t.key(), t.label(), t.km(), null, null, "—", "—", null));
+        }
+        return out;
     }
 
     /**

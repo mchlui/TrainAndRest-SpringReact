@@ -382,6 +382,127 @@ body {
   color: var(--text-secondary);
 }
 
+.verdict-pb-block {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.verdict-pb-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.segmented-compact {
+  padding: 2px;
+  gap: 4px;
+}
+
+.seg-btn-compact {
+  padding: 3px 10px;
+  font-size: 0.74rem;
+}
+
+.verdict-pb-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.verdict-tri-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.verdict-tri-card {
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.verdict-tri-summary {
+  flex: 1 1 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.verdict-tri-legs {
+  flex: 2 1 360px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tri-leg-tile {
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tri-leg-tile strong {
+  font-size: 0.95rem;
+  color: var(--text-primary);
+}
+
+.verdict-pb-card {
+  padding: 9px 13px;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.verdict-pb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.verdict-pb-dist {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.verdict-pb-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 1.12rem;
+  color: var(--text-primary);
+}
+
+.verdict-pb-pace {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent-brand);
+}
+
+@media (max-width: 640px) {
+  .verdict-pb-strip,
+  .verdict-tri-legs {
+    grid-template-columns: 1fr;
+  }
+}
+
 .readiness-gauge {
   flex: 0 0 auto;
   display: flex;

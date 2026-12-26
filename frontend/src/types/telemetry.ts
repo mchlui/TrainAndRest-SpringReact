@@ -83,11 +83,45 @@ export interface Vo2MaxRankDto {
   gauge_pct: number;
 }
 
+export interface RunningPbDto {
+  key: '10k' | 'hm' | 'fm' | string;
+  label: string;
+  distance_km: number;
+  actual_distance_km?: number | null;
+  seconds: number | null;
+  time_clock: string;
+  pace: string;
+  date: string | null;
+}
+
+export interface TriathlonLegDto {
+  distance_km: number;
+  seconds: number;
+  time_clock: string;
+  pace_or_speed: string;
+}
+
+export interface TriathlonPbDto {
+  key: string;
+  label: string;
+  distance_km: number;
+  actual_distance_km?: number | null;
+  seconds: number | null;
+  time_clock: string;
+  transitions_clock?: string | null;
+  date: string | null;
+  swim?: TriathlonLegDto | null;
+  bike?: TriathlonLegDto | null;
+  run?: TriathlonLegDto | null;
+}
+
 export interface VitalsDto {
   latest: TimelineRowDto | null;
   previous: TimelineRowDto | null;
   vo2_max: number | null;
   vo2_rank?: Vo2MaxRankDto | null;
+  running_pbs?: RunningPbDto[];
+  triathlon_pbs?: TriathlonPbDto[];
   fitness_age: number | null;
   chronological_age: number | null;
   stress_today: number | null;

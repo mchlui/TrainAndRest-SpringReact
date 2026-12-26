@@ -19,7 +19,11 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Strictly read-only client for Intervals.icu Personal API (only GET requests).
@@ -40,8 +44,40 @@ public class IntervalsApiClient {
             String oldest,
             JsonNode profile,
             List<JsonNode> wellness,
-            List<JsonNode> activities
+            List<JsonNode> activities,
+            JsonNode paceCurves,
+            Map<String, JsonNode> pbActivities,
+            List<JsonNode> historyActivities
     ) {
+        public IntervalsRawBundle(
+                boolean ok,
+                String error,
+                String timezone,
+                String today,
+                String yesterday,
+                String oldest,
+                JsonNode profile,
+                List<JsonNode> wellness,
+                List<JsonNode> activities
+        ) {
+            this(ok, error, timezone, today, yesterday, oldest, profile, wellness, activities, null, Map.of(), List.of());
+        }
+
+        public IntervalsRawBundle(
+                boolean ok,
+                String error,
+                String timezone,
+                String today,
+                String yesterday,
+                String oldest,
+                JsonNode profile,
+                List<JsonNode> wellness,
+                List<JsonNode> activities,
+                JsonNode paceCurves
+        ) {
+            this(ok, error, timezone, today, yesterday, oldest, profile, wellness, activities, paceCurves, Map.of(), List.of());
+        }
+
         public static IntervalsRawBundle error(String msg, String defaultTz) {
             ZoneId tz = resolveZone(defaultTz);
             LocalDate today = ZonedDateTime.now(tz).toLocalDate();
@@ -54,6 +90,9 @@ public class IntervalsApiClient {
                     today.minusDays(2).toString(),
                     null,
                     List.of(),
+                    List.of(),
+                    null,
+                    Map.of(),
                     List.of()
             );
         }
@@ -142,6 +181,10 @@ public class IntervalsApiClient {
             }
         }
 
+        JsonNode paceCurves = fetchRunningPaceCurves(today, authHeader);
+        Map<String, JsonNode> pbActivities = fetchMissingPbActivityDetails(paceCurves, authHeader);
+        List<JsonNode> historyActivities = fetchCompactActivityHistory(today, authHeader);
+
         return new IntervalsRawBundle(
                 true,
                 null,
@@ -151,8 +194,136 @@ public class IntervalsApiClient {
                 oldest.toString(),
                 profile,
                 wellnessList,
-                details
+                details,
+                paceCurves,
+                pbActivities,
+                historyActivities
         );
+    }
+
+    private Map<String, JsonNode> fetchMissingPbActivityDetails(JsonNode paceCurves, String authHeader) {
+        Map<String, JsonNode> out = new LinkedHashMap<>();
+        if (paceCurves == null || !paceCurves.isObject()) {
+            return out;
+        }
+        JsonNode listNode = paceCurves.get("list");
+        if (listNode == null || !listNode.isArray() || listNode.isEmpty()) {
+            return out;
+        }
+        JsonNode curve = listNode.get(0);
+        for (JsonNode c : listNode) {
+            if ("all".equalsIgnoreCase(c.path("id").asText(""))) {
+                curve = c;
+                break;
+            }
+        }
+        JsonNode dists = curve.get("distance");
+        JsonNode actIds = curve.get("activity_id");
+        JsonNode actsMap = paceCurves.get("activities");
+        if (dists == null || !dists.isArray() || actIds == null || !actIds.isArray()) {
+            return out;
+        }
+
+        double[][] targets = {{10000.0, 120.0}, {21097.5, 180.0}, {42195.0, 300.0}};
+        int len = Math.min(dists.size(), actIds.size());
+        Set<String> neededIds = new LinkedHashSet<>();
+
+        for (double[] t : targets) {
+            int bestIdx = -1;
+            double bestDiff = Double.MAX_VALUE;
+            for (int i = 0; i < len; i++) {
+                double d = dists.get(i).asDouble(-1);
+                double diff = Math.abs(d - t[0]);
+                if (d > 0 && diff <= t[1] && diff < bestDiff) {
+                    bestDiff = diff;
+                    bestIdx = i;
+                }
+            }
+            if (bestIdx >= 0) {
+                String actId = actIds.get(bestIdx).asText("");
+                if (!actId.isEmpty()) {
+                    JsonNode existing = (actsMap != null && actsMap.isObject()) ? actsMap.get(actId) : null;
+                    boolean hasTiming = existing != null
+                            && existing.hasNonNull("distance")
+                            && (existing.hasNonNull("recording_time") || existing.hasNonNull("elapsed_time"));
+                    if (!hasTiming) {
+                        neededIds.add(actId);
+                    }
+                }
+            }
+        }
+
+        for (String actId : neededIds) {
+            try {
+                String encodedId = URLEncoder.encode(actId, StandardCharsets.UTF_8);
+                String raw = getJsonString(BASE_URL + "/activity/" + encodedId, authHeader);
+                if (raw != null && !raw.isBlank()) {
+                    JsonNode node = objectMapper.readTree(raw);
+                    if (node != null && node.isObject()) {
+                        out.put(actId, node);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return out;
+    }
+
+    private JsonNode fetchRunningPaceCurves(LocalDate today, String authHeader) {
+        try {
+            String raw = getJsonString(
+                    BASE_URL + "/athlete/0/pace-curves?type=Run&curves=all&gap=false",
+                    authHeader
+            );
+            if (raw != null && !raw.isBlank()) {
+                JsonNode tree = objectMapper.readTree(raw);
+                if (tree != null && !tree.isNull() && !tree.isEmpty()) {
+                    return tree;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            String raw = getJsonString(
+                    BASE_URL + "/athlete/0/activity-pace-curves?oldest=2015-01-01T00:00:00&newest="
+                            + today + "T23:59:59&distances=10000,21097,42195&gap=false",
+                    authHeader
+            );
+            if (raw != null && !raw.isBlank()) {
+                return objectMapper.readTree(raw);
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private List<JsonNode> fetchCompactActivityHistory(LocalDate today, String authHeader) {
+        String fields = "id,type,name,start_date_local,distance,elapsed_time,recording_time,moving_time";
+        List<JsonNode> out = fetchActivitiesRangeWithFields("2015-01-01", today.toString(), fields, authHeader);
+        if (!out.isEmpty()) {
+            return out;
+        }
+        return fetchActivitiesRange(today.minusYears(3).toString(), today.toString(), authHeader);
+    }
+
+    private List<JsonNode> fetchActivitiesRangeWithFields(String oldest, String newest, String fields, String authHeader) {
+        List<JsonNode> out = new ArrayList<>();
+        try {
+            String raw = getJsonString(
+                    BASE_URL + "/athlete/0/activities?oldest=" + oldest + "&newest=" + newest + "&fields=" + fields,
+                    authHeader
+            );
+            JsonNode arr = objectMapper.readTree(raw);
+            if (arr != null && arr.isArray()) {
+                for (JsonNode n : arr) {
+                    if (n.isObject() && !n.path("id").asText("").isEmpty()) {
+                        out.add(n);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
     }
 
     private List<JsonNode> fetchActivitiesRange(String oldest, String newest, String authHeader) {

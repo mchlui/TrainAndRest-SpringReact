@@ -149,6 +149,32 @@ public class GeminiCoachService {
                     .append("（尋日 ").append(valOrDash(v.stressYesterday())).append("）")
                     .append("｜RHR 7日均=").append(valOrDash(v.rhr7dAvg())).append(" bpm")
                     .append("｜睡眠血氧=").append(valOrDash(v.spo2SleepAvg())).append("%\n");
+            if (v.runningPbs() != null && !v.runningPbs().isEmpty()) {
+                List<String> pbParts = new java.util.ArrayList<>();
+                for (RunningPbDto pb : v.runningPbs()) {
+                    if (pb.seconds() != null && pb.seconds() > 0) {
+                        pbParts.add(pb.label() + " " + pb.timeClock() + " (" + pb.pace() + "/km"
+                                + (pb.date() != null ? ", " + pb.date() : "") + ")");
+                    }
+                }
+                if (!pbParts.isEmpty()) {
+                    sb.append("- 跑步個人最佳 PB：").append(String.join("｜", pbParts)).append("\n");
+                }
+            }
+            if (v.triathlonPbs() != null && !v.triathlonPbs().isEmpty()) {
+                for (TriathlonPbDto tpb : v.triathlonPbs()) {
+                    if (tpb.seconds() != null && tpb.seconds() > 0) {
+                        sb.append("- 三項鐵人 PB：").append(tpb.label()).append(" ").append(tpb.timeClock());
+                        if (tpb.date() != null) sb.append("（").append(tpb.date()).append("）");
+                        if (tpb.swim() != null && tpb.bike() != null && tpb.run() != null) {
+                            sb.append("｜游 ").append(tpb.swim().timeClock())
+                                    .append(" / 單車 ").append(tpb.bike().timeClock())
+                                    .append(" / 跑 ").append(tpb.run().timeClock());
+                        }
+                        sb.append("\n");
+                    }
+                }
+            }
         }
 
         if (data.hrv() != null && data.hrv().today() != null) {

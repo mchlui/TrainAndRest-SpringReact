@@ -12,7 +12,10 @@ import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -84,6 +87,7 @@ public class GarminApiClient {
         endpoints.put("fitness_age", "/fitnessage-service/fitnessage/v2/" + today);
         endpoints.put("heart_rate_today", "/wellness-service/wellness/dailyHeartRate?date=" + today);
         endpoints.put("activities", "/activitylist-service/activities/search/activities?start=0&limit=10&startDate=" + yesterday + "&endDate=" + today);
+        endpoints.put("multisport_activities", "/activitylist-service/activities/search/activities?start=0&limit=50&activityType=multi_sport");
 
         Map<String, JsonNode> results = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : endpoints.entrySet()) {
@@ -93,7 +97,82 @@ public class GarminApiClient {
             }
         }
 
+        // Enrich child legs (Swim / T1 / Bike / T2 / Run) for the fastest Garmin 70.3 multisport race
+        JsonNode best703 = pickFastestGarmin703(results.get("multisport_activities"));
+        if (best703 != null) {
+            List<String> childIds = extractChildIds(best703);
+            if (childIds.isEmpty()) {
+                String parentId = best703.path("activityId").asText("");
+                if (!parentId.isEmpty()) {
+                    JsonNode parentDetail = fetchEndpointWithRetry(
+                            apiKey.trim(), tokenHolder, hostHolder, "/activity-service/activity/" + parentId
+                    );
+                    if (parentDetail != null) {
+                        results.put("multisport_pb_parent", parentDetail);
+                        childIds = extractChildIds(parentDetail);
+                    }
+                }
+            }
+            if (!childIds.isEmpty()) {
+                List<JsonNode> childNodes = new ArrayList<>();
+                int limit = Math.min(6, childIds.size());
+                for (int i = 0; i < limit; i++) {
+                    JsonNode child = fetchEndpointWithRetry(
+                            apiKey.trim(), tokenHolder, hostHolder, "/activity-service/activity/" + childIds.get(i)
+                    );
+                    if (child != null && child.isObject()) {
+                        childNodes.add(child);
+                    }
+                }
+                if (!childNodes.isEmpty()) {
+                    results.put("multisport_pb_children", objectMapper.valueToTree(childNodes));
+                }
+            }
+        }
+
         return new GarminRawBundle(true, null, hostHolder[0], results);
+    }
+
+    private JsonNode pickFastestGarmin703(JsonNode multisportArr) {
+        if (multisportArr == null || !multisportArr.isArray()) {
+            return null;
+        }
+        JsonNode best = null;
+        double bestSecs = Double.MAX_VALUE;
+        for (JsonNode act : multisportArr) {
+            if (act == null || !act.isObject()) continue;
+            double distM = act.path("distance").asDouble(0.0);
+            String name = act.path("activityName").asText("").toLowerCase(Locale.ROOT);
+            boolean is703 = (distM >= 90_000.0 && distM <= 132_000.0)
+                    || name.contains("70.3")
+                    || name.contains("113")
+                    || name.contains("half iron")
+                    || name.contains("半超");
+            if (!is703) continue;
+            double secs = act.path("elapsedDuration").asDouble(0.0);
+            if (secs <= 0) secs = act.path("duration").asDouble(0.0);
+            if (secs > 0 && secs < bestSecs) {
+                bestSecs = secs;
+                best = act;
+            }
+        }
+        return best;
+    }
+
+    private List<String> extractChildIds(JsonNode node) {
+        List<String> ids = new ArrayList<>();
+        if (node == null || !node.isObject()) return ids;
+        JsonNode arr = node.get("childIds");
+        if (arr == null || !arr.isArray()) {
+            arr = node.path("metadataDTO").get("childIds");
+        }
+        if (arr != null && arr.isArray()) {
+            for (JsonNode item : arr) {
+                String id = item.asText("").trim();
+                if (!id.isEmpty()) ids.add(id);
+            }
+        }
+        return ids;
     }
 
     private JsonNode fetchEndpointWithRetry(

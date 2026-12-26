@@ -125,11 +125,48 @@ public final class ApiDtos {
     ) {
     }
 
+    public record RunningPbDto(
+            String key,
+            String label,
+            @JsonProperty("distance_km") double distanceKm,
+            @JsonProperty("actual_distance_km") Double actualDistanceKm,
+            Integer seconds,
+            @JsonProperty("time_clock") String timeClock,
+            String pace,
+            String date
+    ) {
+    }
+
+    public record TriathlonLegDto(
+            @JsonProperty("distance_km") double distanceKm,
+            int seconds,
+            @JsonProperty("time_clock") String timeClock,
+            @JsonProperty("pace_or_speed") String paceOrSpeed
+    ) {
+    }
+
+    public record TriathlonPbDto(
+            String key,
+            String label,
+            @JsonProperty("distance_km") double distanceKm,
+            @JsonProperty("actual_distance_km") Double actualDistanceKm,
+            Integer seconds,
+            @JsonProperty("time_clock") String timeClock,
+            @JsonProperty("transitions_clock") String transitionsClock,
+            String date,
+            TriathlonLegDto swim,
+            TriathlonLegDto bike,
+            TriathlonLegDto run
+    ) {
+    }
+
     public record VitalsDto(
             TimelineRowDto latest,
             TimelineRowDto previous,
             @JsonProperty("vo2_max") Double vo2Max,
             @JsonProperty("vo2_rank") Vo2MaxRankDto vo2Rank,
+            @JsonProperty("running_pbs") List<RunningPbDto> runningPbs,
+            @JsonProperty("triathlon_pbs") List<TriathlonPbDto> triathlonPbs,
             @JsonProperty("fitness_age") Double fitnessAge,
             @JsonProperty("chronological_age") Integer chronologicalAge,
             @JsonProperty("stress_today") Integer stressToday,
