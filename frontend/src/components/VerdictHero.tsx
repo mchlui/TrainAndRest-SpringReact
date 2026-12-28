@@ -60,7 +60,14 @@ function ReadinessGaugePill({ coaching }: { coaching: CoachingDto }) {
         aria-label={`訓練準備度 ${score} 分（${levelLabel}）`}
       >
         <defs>
-          <filter id="readiness-glow" x="-30%" y="-30%" width="160%" height="160%">
+          <filter
+            id="readiness-glow"
+            filterUnits="userSpaceOnUse"
+            x="-10"
+            y="-10"
+            width="92"
+            height="92"
+          >
             <feGaussianBlur stdDeviation="2.2" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />

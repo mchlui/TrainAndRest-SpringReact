@@ -96,7 +96,14 @@ export function Vo2MaxGaugeCard({ vo2Max, rank }: Vo2MaxGaugeCardProps) {
         aria-label={`VO2 Max ${vo2Max}，${rank?.level_zh || ''}，${rank?.percentile_label || ''}`}
       >
         <defs>
-          <filter id="vo2-glow" x="-40%" y="-40%" width="180%" height="180%">
+          <filter
+            id="vo2-glow"
+            filterUnits="userSpaceOnUse"
+            x="-12"
+            y="-12"
+            width="136"
+            height="106"
+          >
             <feGaussianBlur stdDeviation="2.6" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
