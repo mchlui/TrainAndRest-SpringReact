@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { BodyBatteryPointDto, DashboardResponse, TimelineRowDto } from '../types/telemetry';
+import { AnimatedNumber } from './AnimatedNumber';
 import { HrvBaselineBox } from './HrvBaselineBox';
+import { RevealOnShow } from './RevealOnShow';
 import { SleepStagesBox } from './SleepStagesBox';
 import { RecoveryPanel } from './RecoveryPanel';
 
@@ -71,6 +73,8 @@ function MiniSparkline({
         strokeWidth="2.2"
         strokeLinecap="round"
         strokeLinejoin="round"
+        pathLength={1000}
+        className="chart-line-draw chart-line-spark"
         points={pts}
       />
       <circle
@@ -80,6 +84,8 @@ function MiniSparkline({
         fill={color}
         stroke="var(--bg-surface)"
         strokeWidth="1.5"
+        className="chart-dot-pop"
+        style={{ animationDelay: '720ms' }}
       />
     </svg>
   );
@@ -111,13 +117,20 @@ function IntradayBatteryMiniChart({
 
     return (
       <svg viewBox={`0 0 ${W} ${H}`} className="sparkline-svg" aria-hidden="true">
-        <polygon points={areaPts} fill="var(--accent-brand)" opacity="0.18" />
+        <polygon
+          points={areaPts}
+          fill="var(--accent-brand)"
+          opacity="0.18"
+          className="chart-area-reveal"
+        />
         <polyline
           fill="none"
           stroke="var(--accent-brand)"
           strokeWidth="2.2"
           strokeLinecap="round"
           strokeLinejoin="round"
+          pathLength={1000}
+          className="chart-line-draw chart-line-spark"
           points={linePts}
         />
         <circle
@@ -127,6 +140,8 @@ function IntradayBatteryMiniChart({
           fill="var(--accent-brand)"
           stroke="var(--bg-surface)"
           strokeWidth="1.5"
+          className="chart-dot-pop"
+          style={{ animationDelay: '720ms' }}
         />
       </svg>
     );
@@ -274,11 +289,18 @@ export function DailyStatusSection({ data }: DailyStatusSectionProps) {
         {header}
         <div id="bb-chart" className="chart-box">
           <svg
+            key={`bb-svg-${bbDay}-${bbSelected.date}-${pts.length}`}
             viewBox={`0 0 ${W} ${H}`}
             className="chart-svg"
             role="img"
             aria-label={`${dayLabel} Body Battery 曲線`}
           >
+            <defs>
+              <linearGradient id="bb-area-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={accentColor} stopOpacity="0.32" />
+                <stop offset="100%" stopColor={accentColor} stopOpacity="0.02" />
+              </linearGradient>
+            </defs>
             {[0, 25, 50, 75, 100].map((t) => {
               const y = yOf(t);
               return (
@@ -304,13 +326,15 @@ export function DailyStatusSection({ data }: DailyStatusSectionProps) {
                 </g>
               );
             })}
-            <polygon points={areaPts} fill={accentColor} opacity="0.15" />
+            <polygon points={areaPts} fill="url(#bb-area-grad)" className="chart-area-reveal" />
             <polyline
               fill="none"
               stroke={accentColor}
               strokeWidth="2.8"
               strokeLinecap="round"
               strokeLinejoin="round"
+              pathLength={1000}
+              className="chart-line-draw"
               points={linePts}
             />
             {pts.map((p, i) => {
@@ -318,8 +342,13 @@ export function DailyStatusSection({ data }: DailyStatusSectionProps) {
               const cy = yOf(p.v);
               const showLbl =
                 i === 0 || i === pts.length - 1 || p.v === bbSelected.max || i % labelStep === 0;
+              const delayMs = Math.round((i / Math.max(1, pts.length - 1)) * 920);
               return (
-                <g key={i}>
+                <g
+                  key={i}
+                  className="chart-dot-pop"
+                  style={{ animationDelay: `${delayMs}ms` }}
+                >
                   <circle
                     cx={cx}
                     cy={cy}
@@ -470,11 +499,20 @@ export function DailyStatusSection({ data }: DailyStatusSectionProps) {
       <>
         <div id="daily-7d-chart" className="chart-box">
           <svg
+            key={`daily-svg-${chartMode}-${rows.length}-${rows[rows.length - 1]?.date || ''}`}
             viewBox={`0 0 ${W} ${H}`}
             className="chart-svg"
             role="img"
             aria-label="日常狀態 7 天變化圖表"
           >
+            <defs>
+              {series.map((s) => (
+                <linearGradient key={s.key} id={`daily-grad-${s.key}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={s.color} stopOpacity="0.22" />
+                  <stop offset="100%" stopColor={s.color} stopOpacity="0.01" />
+                </linearGradient>
+              ))}
+            </defs>
             {(chartMode === 'hrv' || chartMode === 'all') &&
               hrvToday?.balanced_low &&
               hrvToday?.balanced_upper && (
@@ -561,19 +599,39 @@ export function DailyStatusSection({ data }: DailyStatusSectionProps) {
                 );
               if (valid.length === 0) return null;
               const pts = valid.map((p) => `${p.x.toFixed(1)},${yOf(p.val).toFixed(1)}`).join(' ');
+              const areaPts =
+                valid.length >= 2
+                  ? `${valid[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} ${pts} ${valid[
+                      valid.length - 1
+                    ].x.toFixed(1)},${(padT + plotH).toFixed(1)}`
+                  : '';
               const labelOffset = series.length > 1 && sIdx === 0 ? 16 : -10;
               return (
                 <g key={s.key}>
+                  {series.length === 1 && areaPts && (
+                    <polygon
+                      points={areaPts}
+                      fill={`url(#daily-grad-${s.key})`}
+                      className="chart-area-reveal"
+                    />
+                  )}
                   <polyline
                     fill="none"
                     stroke={s.color}
-                    strokeWidth="2.6"
+                    strokeWidth="2.8"
                     strokeLinecap="round"
                     strokeLinejoin="round"
+                    pathLength={1000}
+                    className="chart-line-draw"
+                    style={{ animationDelay: `${sIdx * 160}ms` }}
                     points={pts}
                   />
                   {valid.map((p, idx) => (
-                    <g key={idx}>
+                    <g
+                      key={idx}
+                      className="chart-dot-pop"
+                      style={{ animationDelay: `${sIdx * 160 + 140 + idx * 115}ms` }}
+                    >
                       <circle
                         cx={p.x}
                         cy={yOf(p.val)}
@@ -661,7 +719,8 @@ export function DailyStatusSection({ data }: DailyStatusSectionProps) {
         </div>
       </div>
 
-      <div className="kpi-grid-3">
+      <RevealOnShow>
+        <div className="kpi-grid-3">
         <article
           className={`card kpi-card kpi-card-interactive ${chartMode === 'hrv' ? 'is-focused' : ''}`}
           onClick={() => setChartMode(chartMode === 'hrv' ? 'all' : 'hrv')}
@@ -686,7 +745,8 @@ export function DailyStatusSection({ data }: DailyStatusSectionProps) {
           <div className="kpi-value tabular" id="kpi-hrv">
             {hrvVal !== null ? (
               <>
-                {Math.round(hrvVal)} <span className="kpi-unit">ms</span>
+                <AnimatedNumber value={Math.round(hrvVal)} duration={1050} />{' '}
+                <span className="kpi-unit">ms</span>
               </>
             ) : (
               '—'
@@ -727,7 +787,8 @@ export function DailyStatusSection({ data }: DailyStatusSectionProps) {
           <div className="kpi-value tabular" id="kpi-sleep">
             {sleepScore !== null ? (
               <>
-                {Math.round(sleepScore)} <span className="kpi-unit">分 · {sleepDur}</span>
+                <AnimatedNumber value={Math.round(sleepScore)} duration={1050} delay={80} />{' '}
+                <span className="kpi-unit">分 · {sleepDur}</span>
               </>
             ) : (
               sleepDur
@@ -756,7 +817,15 @@ export function DailyStatusSection({ data }: DailyStatusSectionProps) {
           <div className="kpi-value tabular" id="kpi-bb">
             {bbPeak !== null ? (
               <>
-                {bbPeak} <span className="kpi-unit">→ {bbLatest ?? '—'}</span>
+                <AnimatedNumber value={bbPeak} duration={1000} delay={140} />{' '}
+                <span className="kpi-unit">
+                  →{' '}
+                  {bbLatest !== null ? (
+                    <AnimatedNumber value={bbLatest} duration={1150} delay={180} />
+                  ) : (
+                    '—'
+                  )}
+                </span>
               </>
             ) : (
               '—'
@@ -772,10 +841,13 @@ export function DailyStatusSection({ data }: DailyStatusSectionProps) {
           </div>
         </article>
       </div>
+      </RevealOnShow>
 
-      <article className="card section-chart-card">
-        {chartMode === 'bb' ? renderBodyBatteryDetail() : renderSevenDayChart()}
-      </article>
+      <RevealOnShow>
+        <article className="card section-chart-card">
+          {chartMode === 'bb' ? renderBodyBatteryDetail() : renderSevenDayChart()}
+        </article>
+      </RevealOnShow>
 
       {chartMode === 'all' && <RecoveryPanel data={data} embedded />}
     </section>

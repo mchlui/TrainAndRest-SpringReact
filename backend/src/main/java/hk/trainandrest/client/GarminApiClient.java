@@ -133,6 +133,35 @@ public class GarminApiClient {
         return new GarminRawBundle(true, null, hostHolder[0], results);
     }
 
+    /**
+     * Strictly read-only fetch of Garmin Connect activities within a date range (e.g., calendar month grid)
+     * so barometric watch elevationGain can be matched accurately against Intervals.icu activities.
+     */
+    public List<JsonNode> fetchActivitiesInRange(String apiKey, String startDate, String endDate) {
+        if (apiKey == null || apiKey.isBlank() || startDate == null || endDate == null) {
+            return List.of();
+        }
+        GarminTokenManager.TokenResolution res = tokenManager.resolveToken(apiKey.trim(), false);
+        if (!res.isOk()) {
+            return List.of();
+        }
+        String[] tokenHolder = {res.jwt()};
+        String[] hostHolder = {res.host()};
+        String path = "/activitylist-service/activities/search/activities?start=0&limit=100&startDate="
+                + startDate + "&endDate=" + endDate;
+        JsonNode arr = fetchEndpointWithRetry(apiKey.trim(), tokenHolder, hostHolder, path);
+        if (arr == null || !arr.isArray()) {
+            return List.of();
+        }
+        List<JsonNode> out = new ArrayList<>();
+        for (JsonNode n : arr) {
+            if (n != null && n.isObject()) {
+                out.add(n);
+            }
+        }
+        return out;
+    }
+
     private JsonNode pickFastestGarmin703(JsonNode multisportArr) {
         if (multisportArr == null || !multisportArr.isArray()) {
             return null;

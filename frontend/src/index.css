@@ -1577,13 +1577,120 @@ body {
 
 .coach-chat-form {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .coach-chat-input {
-  flex: 1 1 auto;
+  flex: 1 1 280px;
   font-family: inherit;
   font-size: 0.85rem;
+}
+
+.coach-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.btn-personal-gemini {
+  background: linear-gradient(135deg, hsla(214, 88%, 56%, 0.2), hsla(276, 76%, 60%, 0.2));
+  border-color: hsla(224, 84%, 64%, 0.55);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.btn-personal-gemini:hover:not(:disabled) {
+  background: linear-gradient(135deg, hsla(214, 88%, 56%, 0.3), hsla(276, 76%, 60%, 0.3));
+  border-color: hsla(224, 88%, 68%, 0.85);
+  box-shadow: 0 6px 18px -6px hsla(228, 86%, 58%, 0.45);
+}
+
+[data-theme="light"] .btn-personal-gemini {
+  background: linear-gradient(135deg, hsla(214, 88%, 56%, 0.12), hsla(276, 76%, 60%, 0.12));
+  border-color: hsla(224, 72%, 52%, 0.45);
+  color: hsl(224, 62%, 34%);
+}
+
+.gem-url-panel {
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gem-url-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.78rem;
+}
+
+.gem-url-head strong {
+  color: var(--text-primary);
+}
+
+.gem-url-head span {
+  color: var(--text-muted);
+}
+
+.gem-url-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gem-url-input {
+  flex: 1 1 260px;
+  font-size: 0.8rem;
+}
+
+.coach-handoff-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 13px;
+  border-radius: var(--radius-sm);
+  background: var(--status-good-bg);
+  border: 1px solid var(--status-good);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+}
+
+.coach-handoff-text {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.coach-handoff-text strong {
+  color: var(--status-good);
+}
+
+.coach-handoff-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.prompt-preview-box {
+  margin: 0;
+  padding: 11px 13px;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 @media (max-width: 640px) {
@@ -1610,5 +1717,1328 @@ body {
   }
   .legend-hint {
     margin-left: 0;
+  }
+}
+
+/* ==========================================================================
+   Main View Switcher (Today / 訓練行事曆) & Wide Calendar Layout
+   ========================================================================== */
+
+.app-shell-wide {
+  max-width: 1460px;
+}
+
+.view-switch-group {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: calc(var(--radius-sm) + 2px);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  gap: 2px;
+}
+
+.view-switch-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 5px 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+}
+
+.view-switch-btn:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+
+.view-switch-btn.is-active {
+  background: var(--accent-brand);
+  color: var(--accent-brand-fg);
+  border-color: transparent;
+  box-shadow: 0 2px 10px -2px hsla(188, 86%, 47%, 0.45);
+}
+
+.view-switch-btn.is-active:hover:not(:disabled) {
+  background: var(--accent-brand);
+  color: var(--accent-brand-fg);
+  filter: brightness(1.06);
+}
+
+/* ==========================================================================
+   Training Calendar Page — Historical Monthly Totals
+   ========================================================================== */
+
+.calendar-page-stack {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.history-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.history-head {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.year-pill-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.year-pill {
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.year-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.year-pill.is-active {
+  background: var(--accent-brand);
+  color: var(--accent-brand-fg);
+  border-color: transparent;
+}
+
+.history-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sport-kpi-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-top: 3px solid var(--sport-color, var(--accent-brand));
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sport-kpi-total {
+  border-top-color: var(--accent-brand);
+  background: linear-gradient(180deg, hsla(188, 86%, 47%, 0.08), var(--bg-elevated));
+}
+
+.sport-kpi-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.sport-kpi-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--sport-color, var(--accent-brand));
+}
+
+.sport-kpi-val {
+  font-size: 1.38rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.sport-kpi-val small {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.sport-kpi-sub {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+/* Monthly Bar Chart */
+.history-chart-box {
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 14px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.history-chart-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.history-chart-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.monthly-bars-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+  padding-top: 4px;
+}
+
+.month-bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.month-bar-col:hover {
+  background: var(--bg-elevated);
+  border-color: var(--border-subtle);
+}
+
+.month-bar-col.is-selected {
+  background: hsla(188, 86%, 47%, 0.1);
+  border-color: var(--accent-brand);
+}
+
+.month-bar-val {
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  min-height: 15px;
+  line-height: 1;
+}
+
+.month-bar-track {
+  width: 100%;
+  max-width: 34px;
+  height: 112px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: 5px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+  padding: 2px;
+}
+
+.month-bar-stack {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 4px;
+  overflow: hidden;
+  gap: 1px;
+  transition: height 0.22s ease;
+}
+
+.bar-seg {
+  width: 100%;
+  min-height: 2px;
+}
+
+.month-bar-single {
+  width: 100%;
+  border-radius: 4px;
+  transition: height 0.22s ease;
+}
+
+.month-bar-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.month-bar-col.is-selected .month-bar-label {
+  color: var(--accent-brand);
+}
+
+.history-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.history-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+/* Monthly Table */
+.history-table-wrap {
+  margin-top: 2px;
+}
+
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.83rem;
+}
+
+.history-table th,
+.history-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.history-table th {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-elevated);
+}
+
+.history-table th.num,
+.history-table td.num {
+  text-align: right;
+}
+
+.history-row {
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.history-row:hover {
+  background: var(--bg-elevated);
+}
+
+.history-row.is-empty-month td {
+  opacity: 0.55;
+}
+
+.history-row.is-active-month {
+  background: hsla(188, 86%, 47%, 0.1);
+}
+
+.month-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.month-viewing-tag {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: hsla(188, 86%, 47%, 0.18);
+  color: var(--accent-brand);
+}
+
+.sport-val-run {
+  color: hsl(12, 74%, 64%);
+}
+.sport-val-swim {
+  color: hsl(192, 82%, 56%);
+}
+.sport-val-trail {
+  color: hsl(34, 86%, 58%);
+}
+.sport-val-bike {
+  color: hsl(152, 68%, 52%);
+}
+
+[data-theme="light"] .sport-val-run {
+  color: hsl(12, 64%, 42%);
+}
+[data-theme="light"] .sport-val-swim {
+  color: hsl(192, 82%, 34%);
+}
+[data-theme="light"] .sport-val-trail {
+  color: hsl(32, 84%, 38%);
+}
+[data-theme="light"] .sport-val-bike {
+  color: hsl(152, 70%, 30%);
+}
+
+.history-total-row td {
+  background: var(--bg-elevated);
+  border-top: 2px solid var(--border-strong);
+  border-bottom: none;
+}
+
+/* ==========================================================================
+   Intervals.icu-Inspired Calendar View
+   ========================================================================== */
+
+.calendar-shell {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.calendar-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.calendar-nav-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cal-nav-btn {
+  padding: 6px 11px;
+  font-size: 0.8rem;
+}
+
+.calendar-ym-selects {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cal-select {
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cal-loading-pill {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent-brand);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: hsla(188, 86%, 47%, 0.14);
+}
+
+.calendar-controls-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cal-order-btn {
+  padding: 5px 10px;
+  font-size: 0.76rem;
+}
+
+.icu-cal-scroll {
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+}
+
+.icu-cal-grid {
+  min-width: 1120px;
+  display: grid;
+  grid-template-columns: 184px repeat(7, minmax(0, 1fr));
+}
+
+.icu-cal-head-cell {
+  padding: 9px 8px;
+  text-align: center;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-strong);
+  border-right: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.icu-cal-head-cell:nth-child(8) {
+  border-right: none;
+}
+
+.icu-cal-head-week {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--accent-brand);
+}
+
+.icu-wd-en {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  color: var(--text-secondary);
+}
+
+.icu-wd-zh {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.icu-week-row {
+  display: contents;
+}
+
+.icu-week-summary {
+  padding: 10px 10px 12px;
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.icu-week-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--text-primary);
+}
+
+.icu-week-dates {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.icu-week-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 8px;
+  font-size: 0.73rem;
+}
+
+.icu-wm-pair {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.icu-wm-label {
+  color: var(--text-muted);
+  font-size: 0.7rem;
+}
+
+.icu-wm-val {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.icu-ctl {
+  color: hsl(204, 88%, 62%);
+}
+.icu-atl {
+  color: hsl(286, 70%, 68%);
+}
+.icu-form-fresh {
+  color: hsl(156, 72%, 50%);
+}
+.icu-form-grey {
+  color: var(--text-secondary);
+}
+.icu-form-optimal {
+  color: hsl(44, 92%, 58%);
+}
+.icu-form-risk {
+  color: hsl(352, 82%, 62%);
+}
+
+[data-theme="light"] .icu-ctl {
+  color: hsl(204, 82%, 40%);
+}
+[data-theme="light"] .icu-atl {
+  color: hsl(286, 62%, 44%);
+}
+[data-theme="light"] .icu-form-optimal {
+  color: hsl(34, 88%, 40%);
+}
+
+.icu-week-sports {
+  margin-top: 2px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.69rem;
+}
+
+.icu-ws-head,
+.icu-ws-row {
+  display: grid;
+  grid-template-columns: 16px 1fr 1.05fr 32px;
+  align-items: center;
+  gap: 4px;
+}
+
+.icu-ws-head {
+  color: var(--text-muted);
+  font-size: 0.65rem;
+  text-align: right;
+}
+
+.icu-ws-row {
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+.icu-ws-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Day Cells */
+.icu-day-cell {
+  min-height: 158px;
+  padding: 7px 6px 9px;
+  background: var(--bg-canvas);
+  border-right: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.icu-day-cell:last-child {
+  border-right: none;
+}
+
+.icu-day-cell.is-outside {
+  background: var(--bg-subtle);
+  opacity: 0.62;
+}
+
+.icu-day-cell.is-today {
+  background: linear-gradient(180deg, hsla(188, 86%, 47%, 0.1), var(--bg-canvas));
+  box-shadow: inset 0 2px 0 var(--accent-brand);
+}
+
+.icu-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+}
+
+.icu-day-cell.is-today .icu-day-date {
+  color: var(--accent-brand);
+  font-weight: 700;
+}
+
+.icu-today-pill {
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--accent-brand);
+  color: var(--accent-brand-fg);
+}
+
+/* Daily Wellness Micro-Strip */
+.icu-wellness-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.66rem;
+  line-height: 1.25;
+  padding-bottom: 3px;
+}
+
+.icu-w-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+
+.icu-w-sleep {
+  color: var(--text-secondary);
+}
+.icu-w-score {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+.icu-w-q {
+  color: hsl(30, 86%, 60%);
+  font-weight: 600;
+}
+.icu-w-muted {
+  color: var(--text-muted);
+}
+.icu-w-hr {
+  color: hsl(346, 82%, 64%);
+  font-weight: 600;
+}
+.icu-w-hrv {
+  color: hsl(18, 78%, 62%);
+}
+.icu-w-steps {
+  color: hsl(142, 62%, 52%);
+}
+
+[data-theme="light"] .icu-w-hr {
+  color: hsl(346, 74%, 44%);
+}
+[data-theme="light"] .icu-w-hrv {
+  color: hsl(18, 74%, 40%);
+}
+[data-theme="light"] .icu-w-steps {
+  color: hsl(142, 64%, 32%);
+}
+
+/* Intervals.icu Activity Cards */
+.icu-day-activities {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.icu-act-card {
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px -4px hsla(220, 48%, 2%, 0.45);
+  transition: transform 0.12s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.icu-act-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent-brand);
+  box-shadow: 0 8px 18px -6px hsla(220, 48%, 2%, 0.65);
+}
+
+.icu-act-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 7px;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.icu-act-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.icu-act-dist {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.icu-act-body {
+  padding: 5px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.69rem;
+  line-height: 1.3;
+}
+
+.icu-act-hr-pace {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  color: hsl(348, 76%, 68%);
+  font-weight: 600;
+}
+
+[data-theme="light"] .icu-act-hr-pace {
+  color: hsl(348, 70%, 42%);
+}
+
+.icu-act-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.icu-act-elev {
+  color: var(--text-secondary);
+  font-size: 0.66rem;
+}
+
+.icu-act-gap {
+  color: hsl(278, 68%, 72%);
+  font-size: 0.67rem;
+  font-weight: 600;
+}
+
+[data-theme="light"] .icu-act-gap {
+  color: hsl(278, 56%, 44%);
+}
+
+.icu-act-rpe {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: hsl(34, 88%, 58%);
+  font-size: 0.67rem;
+  font-weight: 600;
+}
+
+[data-theme="light"] .icu-act-rpe {
+  color: hsl(30, 86%, 38%);
+}
+
+.icu-zone-strip {
+  width: 100%;
+  height: 22px;
+  margin-top: 3px;
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--bg-subtle);
+  padding: 1px;
+}
+
+.icu-zone-bar {
+  display: block;
+  min-width: 2px;
+  border-radius: 2px 2px 0 0;
+}
+
+.icu-act-name {
+  margin-top: 3px;
+  width: 100%;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Activity Detail Modal */
+.cal-detail-modal {
+  max-width: 560px;
+  width: 92vw;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cal-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cal-detail-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cal-detail-title-wrap h3 {
+  margin: 4px 0 0;
+  font-size: 1.12rem;
+}
+
+.cal-detail-title-wrap p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.cal-detail-sport-badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 0.73rem;
+  font-weight: 700;
+}
+
+.cal-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cal-detail-item {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cal-detail-item span {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.cal-detail-item strong {
+  font-size: 0.96rem;
+  color: var(--text-primary);
+}
+
+.cal-detail-sub {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.cal-detail-zones h4 {
+  margin: 0 0 8px;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.cal-detail-zone-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cal-detail-zone-row {
+  display: grid;
+  grid-template-columns: 64px 1fr 48px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+}
+
+.cal-dz-label {
+  color: var(--text-secondary);
+}
+
+.cal-dz-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+
+.cal-dz-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.cal-dz-pct {
+  text-align: right;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+@media (max-width: 1024px) {
+  .history-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sport-kpi-total {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 720px) {
+  .history-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .sport-kpi-total {
+    grid-column: span 1;
+  }
+  .monthly-bars-grid {
+    gap: 4px;
+  }
+  .cal-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   Luxury Athletic Telemetry Polish & Motion System
+   ========================================================================== */
+
+[data-theme="dark"] body,
+:root body {
+  background-image:
+    radial-gradient(ellipse 75% 48% at 14% -6%, hsla(188, 92%, 46%, 0.13), transparent 62%),
+    radial-gradient(ellipse 65% 42% at 88% 4%, hsla(156, 78%, 44%, 0.10), transparent 58%),
+    radial-gradient(ellipse 70% 50% at 50% 102%, hsla(214, 84%, 54%, 0.09), transparent 60%);
+  background-attachment: fixed;
+}
+
+[data-theme="light"] body {
+  background-image:
+    radial-gradient(ellipse 75% 48% at 14% -6%, hsla(192, 86%, 56%, 0.12), transparent 62%),
+    radial-gradient(ellipse 65% 42% at 88% 4%, hsla(156, 76%, 48%, 0.09), transparent 58%),
+    radial-gradient(ellipse 70% 50% at 50% 102%, hsla(214, 82%, 62%, 0.08), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* Luminous glass cards & subtle hover elevation */
+.verdict-card,
+.card {
+  position: relative;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    box-shadow 0.25s ease;
+}
+
+[data-theme="dark"] .verdict-card,
+:root .verdict-card {
+  background:
+    radial-gradient(120% 90% at 0% 0%, hsla(188, 86%, 48%, 0.07), transparent 52%),
+    radial-gradient(90% 80% at 100% 0%, hsla(156, 74%, 46%, 0.055), transparent 52%),
+    hsla(214, 24%, 12%, 0.88);
+  border-color: hsla(214, 22%, 30%, 0.72);
+  box-shadow:
+    0 18px 42px -16px hsla(220, 60%, 2%, 0.8),
+    0 1px 0 inset hsla(210, 40%, 98%, 0.08);
+}
+
+[data-theme="dark"] .card,
+:root .card {
+  background: hsla(214, 24%, 12%, 0.86);
+  border-color: hsla(214, 20%, 25%, 0.85);
+  box-shadow:
+    0 14px 34px -16px hsla(220, 60%, 2%, 0.75),
+    0 1px 0 inset hsla(210, 40%, 98%, 0.065);
+}
+
+[data-theme="light"] .verdict-card,
+[data-theme="light"] .card {
+  background: hsla(0, 0%, 100%, 0.88);
+  box-shadow:
+    0 12px 30px -12px hsla(215, 34%, 20%, 0.1),
+    0 1px 0 inset hsla(0, 0%, 100%, 0.9);
+}
+
+.kpi-card:hover,
+.sport-kpi-card:hover,
+.gauge-luminous:hover,
+.verdict-pb-card:hover,
+.verdict-tri-card:hover,
+.advice-subcard:hover,
+.stat-tile:hover {
+  transform: translateY(-2px);
+  border-color: hsla(188, 86%, 48%, 0.45);
+  box-shadow:
+    0 14px 30px -14px hsla(188, 86%, 40%, 0.25),
+    0 1px 0 inset hsla(210, 40%, 98%, 0.1);
+}
+
+.gauge-luminous {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    box-shadow 0.25s ease;
+}
+
+.sport-kpi-card,
+.verdict-pb-card,
+.verdict-tri-card,
+.advice-subcard,
+.stat-tile {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    box-shadow 0.25s ease,
+    background-color 0.2s ease;
+}
+
+/* Live glowing status dot */
+.dot.ok {
+  box-shadow: 0 0 0 0 hsla(156, 72%, 46%, 0.65);
+  animation: liveDotPulse 2.6s ease-out infinite;
+}
+
+@keyframes liveDotPulse {
+  0% {
+    box-shadow: 0 0 0 0 hsla(156, 72%, 46%, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 6px hsla(156, 72%, 46%, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 hsla(156, 72%, 46%, 0);
+  }
+}
+
+/* Section & Card On-Show Scroll Reveal Choreography */
+.reveal-block {
+  transition:
+    opacity 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal-pending {
+  opacity: 0;
+  transform: translateY(18px);
+}
+
+.reveal-shown {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Hold child SVG & bar animations at frame 0 until the block enters the viewport */
+.reveal-pending .chart-line-draw {
+  stroke-dashoffset: 1000;
+  animation: none !important;
+}
+
+.reveal-pending .chart-area-reveal,
+.reveal-pending .chart-dashed-reveal,
+.reveal-pending .bar-reveal-x {
+  clip-path: inset(0 100% 0 0);
+  animation: none !important;
+}
+
+.reveal-pending .chart-dot-pop,
+.reveal-pending .chart-bar-fade {
+  opacity: 0;
+  animation: none !important;
+}
+
+.reveal-pending .svg-bar-rise,
+.reveal-pending .bar-rise-y {
+  transform: scaleY(0);
+  animation: none !important;
+}
+
+.modal-backdrop {
+  animation: modalFadeIn 0.2s ease-out both;
+}
+
+.modal-card {
+  animation: modalPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ==========================================================================
+   SVG Line Chart Plotting, Area Sweep, Dot Pop & Bar Rise Animations
+   ========================================================================== */
+
+.chart-line-draw {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: drawPolyline 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  filter: drop-shadow(0 2px 6px hsla(188, 86%, 48%, 0.22));
+}
+
+.chart-line-spark {
+  animation-duration: 0.9s;
+  filter: drop-shadow(0 1px 4px hsla(188, 86%, 48%, 0.18));
+}
+
+@keyframes drawPolyline {
+  from {
+    stroke-dashoffset: 1000;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.chart-area-reveal,
+.chart-dashed-reveal {
+  clip-path: inset(0 100% 0 0);
+  animation: revealLeftToRight 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes revealLeftToRight {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.chart-dot-pop {
+  opacity: 0;
+  animation: dotPopIn 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes dotPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.chart-bar-fade {
+  opacity: 0;
+  animation: barFadeIn 0.45s ease-out forwards;
+}
+
+@keyframes barFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.18;
+  }
+}
+
+.svg-bar-rise {
+  transform: scaleY(0);
+  animation: barRiseY 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.bar-rise-y {
+  transform-origin: bottom center;
+  transform: scaleY(0);
+  animation: barRiseY 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes barRiseY {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.bar-reveal-x {
+  clip-path: inset(0 100% 0 0);
+  animation: revealLeftToRight 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+}
+
+/* Primary button subtle glossy shimmer on hover */
+.btn-primary {
+  box-shadow: 0 4px 16px -4px hsla(188, 86%, 47%, 0.45);
+}
+
+.btn-primary:hover:not(:disabled) {
+  box-shadow: 0 6px 22px -4px hsla(188, 86%, 47%, 0.62);
+}
+
+/* Respect user reduced-motion accessibility preference */
+@media (prefers-reduced-motion: reduce) {
+  .dot.ok,
+  .reveal-block,
+  .reveal-pending,
+  .reveal-shown,
+  .modal-backdrop,
+  .modal-card,
+  .chart-line-draw,
+  .chart-area-reveal,
+  .chart-dashed-reveal,
+  .chart-dot-pop,
+  .chart-bar-fade,
+  .svg-bar-rise,
+  .bar-rise-y,
+  .bar-reveal-x {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+    clip-path: none !important;
   }
 }

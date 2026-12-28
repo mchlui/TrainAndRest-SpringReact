@@ -16,6 +16,7 @@ const REST_ENDPOINTS = [
   { label: 'GET /api/v1/recovery/hrv', path: '/api/v1/recovery/hrv' },
   { label: 'GET /api/v1/recovery/body-battery', path: '/api/v1/recovery/body-battery' },
   { label: 'GET /api/v1/coaching/advice', path: '/api/v1/coaching/advice' },
+  { label: 'GET /api/v1/training/calendar', path: '/api/v1/training/calendar' },
 ];
 
 export function AdvicePanel({ anon, storedKeys }: AdvicePanelProps) {

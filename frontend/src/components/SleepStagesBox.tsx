@@ -16,7 +16,7 @@ function SleepNightRow({ label, sleep }: { label: string; sleep: SleepSummaryDto
           {sleep.start_hm || '—'}–{sleep.end_hm || '—'} · 醒{sleep.awake_count}次
         </span>
       </div>
-      <div className="stacked-bar stacked-bar-compact">
+      <div className="stacked-bar stacked-bar-compact bar-reveal-x">
         <div
           className="stacked-seg"
           style={{ width: `${sleep.deep_pct}%`, background: 'var(--chart-deep)' }}

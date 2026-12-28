@@ -116,6 +116,16 @@ public class DashboardFacadeService {
     private record CachedResult(IntervalsRawBundle iv, GarminRawBundle gm, boolean fromCache) {
     }
 
+    public synchronized IntervalsRawBundle getFreshServerIntervalsCache() {
+        long now = Instant.now().getEpochSecond();
+        int ttl = properties.getCacheTtlSeconds();
+        if (serverCache != null && serverCache.iv() != null && serverCache.iv().ok()
+                && (now - serverCache.fetchedEpochSec()) < ttl) {
+            return serverCache.iv();
+        }
+        return null;
+    }
+
     private synchronized CachedResult getOrFetchServerBundles(boolean force, String serverIv, String serverGm) {
         long now = Instant.now().getEpochSecond();
         int ttl = properties.getCacheTtlSeconds();

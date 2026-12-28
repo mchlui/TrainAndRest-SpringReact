@@ -11,8 +11,10 @@ import hk.trainandrest.model.ApiDtos.HrvSummaryDto;
 import hk.trainandrest.model.ApiDtos.LoadTrendsResponse;
 import hk.trainandrest.model.ApiDtos.RecoveryResourceResponse;
 import hk.trainandrest.model.ApiDtos.SleepSummaryDto;
+import hk.trainandrest.model.ApiDtos.TrainingCalendarResponse;
 import hk.trainandrest.service.DashboardFacadeService;
 import hk.trainandrest.service.GeminiCoachService;
+import hk.trainandrest.service.TrainingCalendarService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.CacheControl;
@@ -35,13 +37,16 @@ public class DomainResourcesController {
 
     private final DashboardFacadeService facadeService;
     private final GeminiCoachService geminiCoachService;
+    private final TrainingCalendarService trainingCalendarService;
 
     public DomainResourcesController(
             DashboardFacadeService facadeService,
-            GeminiCoachService geminiCoachService
+            GeminiCoachService geminiCoachService,
+            TrainingCalendarService trainingCalendarService
     ) {
         this.facadeService = facadeService;
         this.geminiCoachService = geminiCoachService;
+        this.trainingCalendarService = trainingCalendarService;
     }
 
     @GetMapping("/load/trends")
@@ -185,5 +190,26 @@ public class DomainResourcesController {
                 request, anon, queryToken, headerToken, intervalsKey, garminKey, geminiKey
         );
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response);
+    }
+
+    @GetMapping("/training/calendar")
+    @Operation(summary = "取得歷年按年／月分類嘅跑步、游水、越野跑、單車總里數，以及 Intervals.icu 風格月曆訓練記錄（爬升優先採用 Garmin 氣壓計實測）")
+    public ResponseEntity<TrainingCalendarResponse> getTrainingCalendar(
+            @RequestParam(name = "year", required = false) Integer year,
+            @RequestParam(name = "month", required = false) Integer month,
+            @RequestParam(name = "include_history", defaultValue = "true") boolean includeHistory,
+            @RequestParam(name = "refresh", defaultValue = "false") boolean refresh,
+            @RequestParam(name = "anon", required = false) Boolean anon,
+            @RequestParam(name = "token", required = false) String queryToken,
+            @RequestHeader(name = "X-Access-Token", required = false) String headerToken,
+            @RequestHeader(name = "X-Intervals-Api-Key", required = false) String intervalsKey,
+            @RequestHeader(name = "X-Garmin-Api-Key", required = false) String garminKey
+    ) {
+        TrainingCalendarResponse payload = trainingCalendarService.resolveTrainingCalendar(
+                year, month, includeHistory, refresh, anon, queryToken, headerToken, intervalsKey, garminKey
+        );
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(payload);
     }
 }

@@ -5,6 +5,7 @@ import type {
   NeedsKeysPayload,
   StorageMode,
   StoredKeys,
+  TrainingCalendarResponse,
 } from '../types/telemetry';
 
 const STORAGE_KEYS = {
@@ -171,4 +172,52 @@ export async function sendCoachChatMessage(options: {
   }
 
   return (await resp.json()) as CoachChatResponse;
+}
+
+export type FetchCalendarResult =
+  | { kind: 'ok'; data: TrainingCalendarResponse }
+  | { kind: 'needs_keys'; message: string }
+  | { kind: 'unauthorized'; message: string };
+
+export async function fetchTrainingCalendarFromApi(options: {
+  year?: number;
+  month?: number;
+  includeHistory: boolean;
+  refresh: boolean;
+  anon: boolean;
+  keys: StoredKeys;
+}): Promise<FetchCalendarResult> {
+  const params = new URLSearchParams();
+  if (options.year != null) params.set('year', String(options.year));
+  if (options.month != null) params.set('month', String(options.month));
+  params.set('include_history', options.includeHistory ? 'true' : 'false');
+  if (options.refresh) params.set('refresh', 'true');
+  if (options.anon) params.set('anon', 'true');
+
+  const resp = await fetch(`${API_BASE_URL}/api/v1/training/calendar?${params.toString()}`, {
+    method: 'GET',
+    headers: buildHeaders(options.keys),
+    cache: 'no-store',
+  });
+
+  if (resp.status === 401) {
+    const errBody = await resp.json().catch(() => ({}));
+    return {
+      kind: 'unauthorized',
+      message:
+        errBody.message ||
+        '此伺服器預設數據受通行碼保護，請喺「API Key 設定」填入通行碼或你自己嘅 API Key。',
+    };
+  }
+
+  if (!resp.ok) {
+    const text = await resp.text().catch(() => '');
+    throw new Error(`Spring Boot API 回應錯誤 (HTTP ${resp.status}) ${text.slice(0, 140)}`);
+  }
+
+  const body = (await resp.json()) as TrainingCalendarResponse | NeedsKeysPayload;
+  if ('needs_keys' in body && body.needs_keys) {
+    return { kind: 'needs_keys', message: body.message };
+  }
+  return { kind: 'ok', data: body as TrainingCalendarResponse };
 }

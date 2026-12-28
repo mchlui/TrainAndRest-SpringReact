@@ -1,4 +1,4 @@
-import type { MetaDto, StoredKeys } from '../types/telemetry';
+import type { MetaDto, PageView, StoredKeys } from '../types/telemetry';
 import { API_BASE_URL } from '../api/client';
 
 interface TopbarProps {
@@ -8,6 +8,8 @@ interface TopbarProps {
   anon: boolean;
   theme: 'dark' | 'light';
   loading: boolean;
+  activeView: PageView;
+  onSelectView: (view: PageView) => void;
   onOpenKeys: () => void;
   onToggleAnon: () => void;
   onToggleTheme: () => void;
@@ -21,6 +23,8 @@ export function Topbar({
   anon,
   theme,
   loading,
+  activeView,
+  onSelectView,
   onOpenKeys,
   onToggleAnon,
   onToggleTheme,
@@ -107,6 +111,28 @@ export function Topbar({
         >
           {loading ? '拉取最新 API…' : '即時刷新 API'}
         </button>
+        <div className="view-switch-group" role="tablist" aria-label="主頁面切換">
+          <button
+            type="button"
+            role="tab"
+            id="btn-view-today"
+            aria-selected={activeView === 'today'}
+            className={`btn view-switch-btn ${activeView === 'today' ? 'is-active' : ''}`}
+            onClick={() => onSelectView('today')}
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="btn-view-calendar"
+            aria-selected={activeView === 'calendar'}
+            className={`btn view-switch-btn ${activeView === 'calendar' ? 'is-active' : ''}`}
+            onClick={() => onSelectView('calendar')}
+          >
+            訓練行事曆
+          </button>
+        </div>
       </div>
     </header>
   );

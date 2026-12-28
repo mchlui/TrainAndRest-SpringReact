@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import type { CoachingDto, DashboardResponse, StoredKeys } from '../types/telemetry';
+import { useAnimatedNumber } from '../hooks/useAnimatedNumber';
+import { AnimatedNumber } from './AnimatedNumber';
 import { CoachChatBox } from './CoachChatBox';
+import { RevealOnShow } from './RevealOnShow';
 import { Vo2MaxGaugeCard } from './Vo2MaxGaugeCard';
 
 interface VerdictHeroProps {
@@ -11,12 +14,11 @@ interface VerdictHeroProps {
   onOpenKeys: () => void;
 }
 
-export function VerdictHero({ coaching, data, anon, storedKeys, onOpenKeys }: VerdictHeroProps) {
-  const [tipsExpanded, setTipsExpanded] = useState<boolean>(true);
-  const [pbMode, setPbMode] = useState<'run' | 'tri'>('run');
-
-  const score = coaching?.readiness_score ?? 70;
-  const level = coaching?.readiness_level || (
+function ReadinessGaugePill({ coaching }: { coaching: CoachingDto }) {
+  const score = coaching.readiness_score ?? 70;
+  const animatedScore = useAnimatedNumber(score, { duration: 1200 });
+  const displayScore = Math.round(animatedScore);
+  const level = coaching.readiness_level || (
     score >= 95 ? 'PRIME' : score >= 75 ? 'HIGH' : score >= 50 ? 'MODERATE' : score >= 25 ? 'LOW' : 'POOR'
   );
   const levelLabelMap: Record<string, string> = {
@@ -28,9 +30,9 @@ export function VerdictHero({ coaching, data, anon, storedKeys, onOpenKeys }: Ve
   };
   const levelLabel = levelLabelMap[level] || '準備度';
   const sourceLabel =
-    coaching?.readiness_source === 'garmin_native' ? 'Garmin 原生' : 'Garmin 6因子模型';
+    coaching.readiness_source === 'garmin_native' ? 'Garmin 原生' : 'Garmin 6因子模型';
   const circ = 2 * Math.PI * 29;
-  const offset = circ * (1 - score / 100);
+  const offset = circ * (1 - Math.max(0, Math.min(100, animatedScore)) / 100);
   const strokeColor =
     level === 'PRIME'
       ? 'var(--accent-blue)'
@@ -39,6 +41,83 @@ export function VerdictHero({ coaching, data, anon, storedKeys, onOpenKeys }: Ve
         : level === 'MODERATE'
           ? 'var(--status-warn)'
           : 'var(--status-bad)';
+
+  return (
+    <div
+      className="vo2-gauge-pill readiness-pill gauge-luminous"
+      id="readiness-ring"
+      title={
+        coaching.readiness_source === 'garmin_native'
+          ? 'Garmin Connect 原生 Training Readiness 評分（1–100）'
+          : '依 Garmin Training Readiness 6 因子模型估算（昨晚睡眠、HRV 狀態、短期負荷 ACWR、睡眠歷史、3 日壓力歷史、恢復電量）'
+      }
+    >
+      <svg
+        width="72"
+        height="72"
+        viewBox="0 0 72 72"
+        className="vo2-gauge-svg"
+        aria-label={`訓練準備度 ${score} 分（${levelLabel}）`}
+      >
+        <defs>
+          <filter id="readiness-glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="2.2" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+        <circle
+          cx="36"
+          cy="36"
+          r="29"
+          fill="none"
+          stroke="var(--border-subtle)"
+          strokeWidth="7"
+        />
+        <circle
+          cx="36"
+          cy="36"
+          r="29"
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeDasharray={circ.toFixed(1)}
+          strokeDashoffset={offset.toFixed(1)}
+          transform="rotate(-90 36 36)"
+          filter="url(#readiness-glow)"
+        />
+        <text
+          x="36"
+          y="35"
+          textAnchor="middle"
+          fill="var(--text-primary)"
+          fontSize="18"
+          fontWeight="700"
+          className="tabular"
+        >
+          {displayScore}
+        </text>
+        <text x="36" y="49" textAnchor="middle" fill={strokeColor} fontSize="10.5" fontWeight="700">
+          {levelLabel}
+        </text>
+      </svg>
+      <div className="vo2-gauge-copy">
+        <div className="verdict-metric-label">訓練準備度 Readiness</div>
+        <div className="vo2-rank-main tabular" style={{ color: strokeColor }}>
+          {levelLabel} · {displayScore} / 100
+        </div>
+        <div className="verdict-metric-note">{sourceLabel}</div>
+      </div>
+    </div>
+  );
+}
+
+export function VerdictHero({ coaching, data, anon, storedKeys, onOpenKeys }: VerdictHeroProps) {
+  const [tipsExpanded, setTipsExpanded] = useState<boolean>(true);
+  const [pbMode, setPbMode] = useState<'run' | 'tri'>('run');
 
   const v = data?.vitals;
   const ageLine =
@@ -84,81 +163,27 @@ export function VerdictHero({ coaching, data, anon, storedKeys, onOpenKeys }: Ve
         </p>
 
         {(v || coaching) && (
-          <div className="verdict-fitness-strip" id="verdict-fitness-strip">
-            {v && (
-              <div className="verdict-metric-pill verdict-age-pill">
-                <div className="verdict-metric-label">體能年齡（Garmin）</div>
-                <strong className="verdict-metric-val tabular">
-                  {v.fitness_age ? `${v.fitness_age} 歲` : '—'}
-                </strong>
-                <span className="verdict-metric-note">{ageLine}</span>
-              </div>
-            )}
-
-            {v && <Vo2MaxGaugeCard vo2Max={v.vo2_max} rank={v.vo2_rank} />}
-
-            {coaching && (
-              <div
-                className="vo2-gauge-pill readiness-pill"
-                id="readiness-ring"
-                title={
-                  coaching.readiness_source === 'garmin_native'
-                    ? 'Garmin Connect 原生 Training Readiness 評分（1–100）'
-                    : '依 Garmin Training Readiness 6 因子模型估算（昨晚睡眠、HRV 狀態、短期負荷 ACWR、睡眠歷史、3 日壓力歷史、恢復電量）'
-                }
-              >
-                <svg
-                  width="72"
-                  height="72"
-                  viewBox="0 0 72 72"
-                  className="vo2-gauge-svg"
-                  aria-label={`訓練準備度 ${score} 分（${levelLabel}）`}
-                >
-                  <circle
-                    cx="36"
-                    cy="36"
-                    r="29"
-                    fill="none"
-                    stroke="var(--border-subtle)"
-                    strokeWidth="7"
-                  />
-                  <circle
-                    cx="36"
-                    cy="36"
-                    r="29"
-                    fill="none"
-                    stroke={strokeColor}
-                    strokeWidth="7"
-                    strokeLinecap="round"
-                    strokeDasharray={circ.toFixed(1)}
-                    strokeDashoffset={offset.toFixed(1)}
-                    transform="rotate(-90 36 36)"
-                  />
-                  <text
-                    x="36"
-                    y="35"
-                    textAnchor="middle"
-                    fill="var(--text-primary)"
-                    fontSize="18"
-                    fontWeight="700"
-                    className="tabular"
-                  >
-                    {score}
-                  </text>
-                  <text x="36" y="49" textAnchor="middle" fill={strokeColor} fontSize="10.5" fontWeight="700">
-                    {levelLabel}
-                  </text>
-                </svg>
-                <div className="vo2-gauge-copy">
-                  <div className="verdict-metric-label">訓練準備度 Readiness</div>
-                  <div className="vo2-rank-main" style={{ color: strokeColor }}>
-                    {levelLabel} · {score} / 100
-                  </div>
-                  <div className="verdict-metric-note">{sourceLabel}</div>
+          <RevealOnShow threshold={0.05} rootMargin="0px">
+            <div className="verdict-fitness-strip" id="verdict-fitness-strip">
+              {v && (
+                <div className="verdict-metric-pill verdict-age-pill gauge-luminous">
+                  <div className="verdict-metric-label">體能年齡（Garmin）</div>
+                  <strong className="verdict-metric-val tabular">
+                    {v.fitness_age ? (
+                      <AnimatedNumber value={v.fitness_age} decimals={1} duration={1050} suffix=" 歲" />
+                    ) : (
+                      '—'
+                    )}
+                  </strong>
+                  <span className="verdict-metric-note">{ageLine}</span>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+
+              {v && <Vo2MaxGaugeCard vo2Max={v.vo2_max} rank={v.vo2_rank} />}
+
+              {coaching && <ReadinessGaugePill coaching={coaching} />}
+            </div>
+          </RevealOnShow>
         )}
 
         {(v?.running_pbs?.length || v?.triathlon_pbs?.length) ? (

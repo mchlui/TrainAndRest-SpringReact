@@ -1,4 +1,5 @@
 import type { Vo2MaxRankDto } from '../types/telemetry';
+import { useAnimatedNumber } from '../hooks/useAnimatedNumber';
 
 interface Vo2MaxGaugeCardProps {
   vo2Max: number | null | undefined;
@@ -6,11 +7,11 @@ interface Vo2MaxGaugeCardProps {
 }
 
 const SEGMENTS = [
-  { key: 'POOR', color: '#ef4444' },
-  { key: 'FAIR', color: '#f59e0b' },
-  { key: 'GOOD', color: '#22c55e' },
-  { key: 'EXCELLENT', color: '#38bdf8' },
-  { key: 'SUPERIOR', color: '#a855f7' },
+  { key: 'POOR', color: '#ef4444', startPct: 0, endPct: 20 },
+  { key: 'FAIR', color: '#f59e0b', startPct: 20, endPct: 40 },
+  { key: 'GOOD', color: '#22c55e', startPct: 40, endPct: 60 },
+  { key: 'EXCELLENT', color: '#38bdf8', startPct: 60, endPct: 80 },
+  { key: 'SUPERIOR', color: '#a855f7', startPct: 80, endPct: 100 },
 ] as const;
 
 const LEVEL_COLOR: Record<string, string> = {
@@ -54,6 +55,10 @@ function getNextTargetNote(rank: Vo2MaxRankDto): string {
 }
 
 export function Vo2MaxGaugeCard({ vo2Max, rank }: Vo2MaxGaugeCardProps) {
+  const targetPct = rank ? Math.max(2, Math.min(98, rank.gauge_pct)) : 50;
+  const animatedVo2 = useAnimatedNumber(vo2Max ?? 0, { duration: 1150 });
+  const animatedPct = useAnimatedNumber(vo2Max != null ? targetPct : 0, { duration: 1250 });
+
   if (vo2Max === null || vo2Max === undefined) {
     return (
       <div className="verdict-metric-pill" id="vo2-gauge-pill">
@@ -73,15 +78,15 @@ export function Vo2MaxGaugeCard({ vo2Max, rank }: Vo2MaxGaugeCardProps) {
   const segSpan = totalSweep / 5;
   const gapDeg = 3.5;
 
-  const pct = rank ? Math.max(2, Math.min(98, rank.gauge_pct)) : 50;
-  const pointerAngle = startAngle + (pct / 100) * totalSweep;
+  const clampedPct = Math.max(0, Math.min(100, animatedPct));
+  const pointerAngle = startAngle + (clampedPct / 100) * totalSweep;
   const pointerPos = polarToCartesian(cx, cy, r, pointerAngle);
   const accent = (rank && LEVEL_COLOR[rank.level]) || 'var(--status-good)';
   const genderZh = rank?.gender === 'F' ? '女性' : rank?.gender === 'M' ? '男性' : '';
   const demoLabel = rank?.age_group ? `${rank.age_group}${genderZh}標準` : 'Garmin / Cooper 標準';
 
   return (
-    <div className="vo2-gauge-pill" id="vo2-gauge-pill">
+    <div className="vo2-gauge-pill gauge-luminous" id="vo2-gauge-pill">
       <svg
         width="104"
         height="76"
@@ -90,23 +95,44 @@ export function Vo2MaxGaugeCard({ vo2Max, rank }: Vo2MaxGaugeCardProps) {
         role="img"
         aria-label={`VO2 Max ${vo2Max}，${rank?.level_zh || ''}，${rank?.percentile_label || ''}`}
       >
+        <defs>
+          <filter id="vo2-glow" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="2.6" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+
         {SEGMENTS.map((seg, idx) => {
           const s = startAngle + idx * segSpan + gapDeg / 2;
           const e = startAngle + (idx + 1) * segSpan - gapDeg / 2;
           const isCurrent = rank?.level === seg.key;
+          const isReached = clampedPct >= seg.startPct;
+          const isActiveNow = clampedPct >= seg.startPct && clampedPct <= seg.endPct + 2;
           return (
             <path
               key={seg.key}
               d={describeArc(cx, cy, r, s, e)}
               fill="none"
               stroke={seg.color}
-              strokeWidth={isCurrent ? '8.5' : '6.5'}
+              strokeWidth={isCurrent && isReached ? '8.5' : isActiveNow ? '7.5' : '6.5'}
               strokeLinecap="round"
-              opacity={isCurrent ? 1 : 0.45}
+              opacity={isCurrent && isReached ? 1 : isReached ? 0.62 : 0.28}
+              filter={isCurrent && isReached ? 'url(#vo2-glow)' : undefined}
             />
           );
         })}
 
+        {/* Luminous halo + pointer sweeping from 0% to target */}
+        <circle
+          cx={pointerPos.x}
+          cy={pointerPos.y}
+          r="9"
+          fill={accent}
+          opacity="0.22"
+        />
         <circle
           cx={pointerPos.x}
           cy={pointerPos.y}
@@ -114,6 +140,7 @@ export function Vo2MaxGaugeCard({ vo2Max, rank }: Vo2MaxGaugeCardProps) {
           fill="#ffffff"
           stroke={accent}
           strokeWidth="2.5"
+          filter="url(#vo2-glow)"
         />
 
         <text
@@ -125,7 +152,7 @@ export function Vo2MaxGaugeCard({ vo2Max, rank }: Vo2MaxGaugeCardProps) {
           fontWeight="700"
           className="tabular"
         >
-          {vo2Max.toFixed(1)}
+          {animatedVo2.toFixed(1)}
         </text>
         <text
           x={cx}

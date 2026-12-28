@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import type { DashboardResponse, TimelineRowDto } from '../types/telemetry';
+import { AnimatedNumber } from './AnimatedNumber';
+import { RevealOnShow } from './RevealOnShow';
 
 interface TrainingStatusSectionProps {
   data: DashboardResponse | null;
@@ -65,6 +67,8 @@ function TrainingMiniSparkline({
         strokeWidth="2.3"
         strokeLinecap="round"
         strokeLinejoin="round"
+        pathLength={1000}
+        className="chart-line-draw chart-line-spark"
         points={pts}
       />
       <circle
@@ -74,6 +78,8 @@ function TrainingMiniSparkline({
         fill={color}
         stroke="var(--bg-surface)"
         strokeWidth="1.6"
+        className="chart-dot-pop"
+        style={{ animationDelay: '720ms' }}
       />
     </svg>
   );
@@ -162,11 +168,18 @@ export function TrainingStatusSection({ data }: TrainingStatusSectionProps) {
       <>
         <div id="training-7d-chart" className="chart-box">
           <svg
+            key={`training-svg-${chartMode}-${rows.length}-${rows[rows.length - 1]?.date || ''}`}
             viewBox={`0 0 ${W} ${H}`}
             className="chart-svg"
             role="img"
             aria-label="訓練狀態 7 天變化圖表"
           >
+            <defs>
+              <linearGradient id="ctl-area-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--accent-blue)" stopOpacity="0.2" />
+                <stop offset="100%" stopColor="var(--accent-blue)" stopOpacity="0.01" />
+              </linearGradient>
+            </defs>
             {ticks.map((t) => {
               const y = yOf(t);
               const isZero = t === 0;
@@ -216,7 +229,9 @@ export function TrainingStatusSection({ data }: TrainingStatusSectionProps) {
                   height={rectH}
                   rx="4"
                   fill={fill}
-                  opacity="0.16"
+                  opacity="0.18"
+                  className="chart-bar-fade"
+                  style={{ animationDelay: `${160 + i * 95}ms` }}
                 />
               );
             })}
@@ -235,19 +250,34 @@ export function TrainingStatusSection({ data }: TrainingStatusSectionProps) {
               </text>
             ))}
 
-            {series.map((s) => {
+            {series.map((s, sIdx) => {
               const pts = rows
                 .map((r, i) => `${xs[i].toFixed(1)},${yOf(s.pick(r)).toFixed(1)}`)
                 .join(' ');
+              const ctlAreaPts =
+                s.key === 'ctl' && rows.length >= 2
+                  ? `${xs[0].toFixed(1)},${zeroY.toFixed(1)} ${pts} ${xs[rows.length - 1].toFixed(1)},${zeroY.toFixed(1)}`
+                  : '';
+              const isDashed = s.key === 'atl';
               return (
                 <g key={s.key}>
+                  {ctlAreaPts && (
+                    <polygon
+                      points={ctlAreaPts}
+                      fill="url(#ctl-area-grad)"
+                      className="chart-area-reveal"
+                    />
+                  )}
                   <polyline
                     fill="none"
                     stroke={s.color}
-                    strokeWidth={s.key === 'atl' ? '2.2' : '2.8'}
+                    strokeWidth={isDashed ? '2.2' : '2.8'}
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    strokeDasharray={s.key === 'atl' ? '5 4' : undefined}
+                    strokeDasharray={isDashed ? '5 4' : undefined}
+                    pathLength={isDashed ? undefined : 1000}
+                    className={isDashed ? 'chart-dashed-reveal' : 'chart-line-draw'}
+                    style={{ animationDelay: `${sIdx * 160}ms` }}
                     points={pts}
                   />
                   {rows.map((r, i) => {
@@ -264,7 +294,11 @@ export function TrainingStatusSection({ data }: TrainingStatusSectionProps) {
                         ? `${val > 0 ? '+' : ''}${val.toFixed(1)}`
                         : val.toFixed(1);
                     return (
-                      <g key={`${s.key}-${r.date}`}>
+                      <g
+                        key={`${s.key}-${r.date}`}
+                        className="chart-dot-pop"
+                        style={{ animationDelay: `${sIdx * 160 + 140 + i * 110}ms` }}
+                      >
                         <circle
                           cx={xs[i]}
                           cy={y}
@@ -340,7 +374,8 @@ export function TrainingStatusSection({ data }: TrainingStatusSectionProps) {
         </div>
       </div>
 
-      <div className="kpi-grid-2">
+      <RevealOnShow>
+        <div className="kpi-grid-2">
         <article className="card kpi-card kpi-card-featured">
           <div className="kpi-header">
             <span className="kpi-title-with-badge">
@@ -359,7 +394,11 @@ export function TrainingStatusSection({ data }: TrainingStatusSectionProps) {
             </span>
           </div>
           <div className="kpi-value tabular" id="kpi-tsb">
-            {tsb !== undefined ? `${tsb > 0 ? '+' : ''}${tsb.toFixed(1)}` : '—'}
+            {tsb !== undefined ? (
+              <AnimatedNumber value={tsb} decimals={1} showPlus duration={1050} />
+            ) : (
+              '—'
+            )}
           </div>
           <TrainingMiniSparkline
             values={rows.map((r) => r.tsb)}
@@ -389,7 +428,11 @@ export function TrainingStatusSection({ data }: TrainingStatusSectionProps) {
             </span>
           </div>
           <div className="kpi-value tabular" id="kpi-ctl">
-            {ctl !== undefined ? ctl.toFixed(1) : '—'}
+            {ctl !== undefined ? (
+              <AnimatedNumber value={ctl} decimals={1} duration={1100} delay={80} />
+            ) : (
+              '—'
+            )}
           </div>
           <TrainingMiniSparkline values={rows.map((r) => r.ctl)} color="var(--accent-blue)" />
           <div className="kpi-sub tabular" id="kpi-ctl-sub">
@@ -400,8 +443,11 @@ export function TrainingStatusSection({ data }: TrainingStatusSectionProps) {
           </div>
         </article>
       </div>
+      </RevealOnShow>
 
-      <article className="card section-chart-card">{renderChart()}</article>
+      <RevealOnShow>
+        <article className="card section-chart-card">{renderChart()}</article>
+      </RevealOnShow>
     </section>
   );
 }

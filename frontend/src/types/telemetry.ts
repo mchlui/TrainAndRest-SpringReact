@@ -305,3 +305,157 @@ export interface CoachChatResponse {
   key_source: 'browser_local' | 'server_env' | string;
   context_date: string | null;
 }
+
+export type PageView = 'today' | 'calendar';
+
+export type SportKey = 'run' | 'swim' | 'trail_run' | 'bike' | 'other';
+
+export interface SportMonthMetricDto {
+  distance_km: number;
+  duration_seconds: number;
+  duration_compact: string;
+  count: number;
+  load: number;
+}
+
+export interface MonthlyTrainingRowDto {
+  year: number;
+  month: number;
+  month_key: string;
+  run_km: number;
+  swim_km: number;
+  trail_run_km: number;
+  bike_km: number;
+  other_km: number;
+  total_km: number;
+  total_seconds: number;
+  total_duration_compact: string;
+  total_load: number;
+  total_elevation_m: number;
+  activity_count: number;
+  run: SportMonthMetricDto;
+  swim: SportMonthMetricDto;
+  trail_run: SportMonthMetricDto;
+  bike: SportMonthMetricDto;
+  other: SportMonthMetricDto;
+}
+
+export interface YearlyTrainingSummaryDto {
+  year: number;
+  run_km: number;
+  swim_km: number;
+  trail_run_km: number;
+  bike_km: number;
+  other_km: number;
+  total_km: number;
+  total_seconds: number;
+  total_duration_compact: string;
+  total_load: number;
+  total_elevation_m: number;
+  activity_count: number;
+  months: MonthlyTrainingRowDto[];
+}
+
+export interface CalendarWellnessDto {
+  date: string;
+  sleep_seconds: number | null;
+  sleep_compact: string | null;
+  sleep_score: number | null;
+  sleep_quality: number | null;
+  weight_kg: number | null;
+  rhr: number | null;
+  hrv: number | null;
+  steps: number | null;
+  ctl: number | null;
+  atl: number | null;
+  tsb: number | null;
+  ramp_rate: number | null;
+}
+
+export interface CalendarActivityDto {
+  id: string;
+  date: string;
+  start_local: string;
+  name: string;
+  raw_type: string;
+  sport: SportKey | string;
+  sport_label: string;
+  distance_km: number;
+  duration_seconds: number;
+  duration_compact: string;
+  pace_or_speed: string | null;
+  gap: string | null;
+  avg_hr: number | null;
+  max_hr: number | null;
+  load: number | null;
+  elev_gain_m: number | null;
+  garmin_elev_m?: number | null;
+  intervals_elev_m?: number | null;
+  elev_source?: 'garmin' | 'intervals' | string | null;
+  calories: number | null;
+  rpe: number | null;
+  feel: number | null;
+  intensity_pct: number | null;
+  hr_zone_pcts: number[];
+}
+
+export interface CalendarDayDto {
+  date: string;
+  day_of_month: number;
+  day_of_week: number;
+  in_month: boolean;
+  is_today: boolean;
+  wellness: CalendarWellnessDto | null;
+  activities: CalendarActivityDto[];
+}
+
+export interface CalendarWeekSportTotalDto {
+  sport: SportKey | string;
+  sport_label: string;
+  duration_seconds: number;
+  duration_compact: string;
+  distance_km: number;
+  load: number;
+  count: number;
+}
+
+export interface CalendarWeekDto {
+  week_number: number;
+  start_date: string;
+  end_date: string;
+  total_seconds: number;
+  total_duration_compact: string;
+  total_distance_km: number;
+  total_load: number;
+  total_calories: number;
+  total_elevation_m: number;
+  fitness_ctl: number | null;
+  fatigue_atl: number | null;
+  form_tsb: number | null;
+  ramp_rate: number | null;
+  sport_totals: CalendarWeekSportTotalDto[];
+  days: CalendarDayDto[];
+}
+
+export interface CalendarMonthDto {
+  year: number;
+  month: number;
+  grid_start: string;
+  grid_end: string;
+  today: string;
+  weeks: CalendarWeekDto[];
+}
+
+export interface TrainingCalendarResponse {
+  fetched_at_local: string;
+  timezone: string;
+  today: string;
+  anonymous: boolean;
+  from_cache: boolean;
+  key_source: 'browser_local' | 'server_env' | string;
+  intervals_ok: boolean;
+  intervals_error: string | null;
+  available_years: number[];
+  years: YearlyTrainingSummaryDto[];
+  calendar: CalendarMonthDto;
+}

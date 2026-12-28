@@ -6,10 +6,12 @@ import hk.trainandrest.client.GarminApiClient;
 import hk.trainandrest.client.GarminApiClient.GarminRawBundle;
 import hk.trainandrest.client.GeminiApiClient;
 import hk.trainandrest.client.IntervalsApiClient;
+import hk.trainandrest.client.IntervalsApiClient.IntervalsCalendarRangeBundle;
 import hk.trainandrest.client.IntervalsApiClient.IntervalsRawBundle;
 import hk.trainandrest.model.ApiDtos.DashboardResponse;
 import hk.trainandrest.security.ReadOnlyHttpGuard;
 import hk.trainandrest.service.TelemetryAnalyzerService;
+import hk.trainandrest.service.TrainingCalendarService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -287,5 +289,101 @@ class TrainAndRestBackendTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.reply").value("你今日 HRV 處於平衡區，建議輕鬆跑 40 分鐘 Z2！"))
                 .andExpect(jsonPath("$.key_source").value("browser_local"));
+    }
+
+    @Test
+    void trainingCalendarAggregatesSportsByYearMonthAndBuildsIntervalsGrid() throws Exception {
+        assertEquals("run", TrainingCalendarService.classifySport("Run", "香港 跑步"));
+        assertEquals("trail_run", TrainingCalendarService.classifySport("TrailRun", "新界 越野跑"));
+        assertEquals("trail_run", TrainingCalendarService.classifySport("Run", "麥理浩徑 越野跑"));
+        assertEquals("swim", TrainingCalendarService.classifySport("OpenWaterSwim", "淺水灣游水"));
+        assertEquals("bike", TrainingCalendarService.classifySport("VirtualRide", "Zwift"));
+        assertEquals("other", TrainingCalendarService.classifySport("WeightTraining", "Gym"));
+
+        List<JsonNode> historyActs = List.of(
+                objectMapper.readTree("{\"id\":\"a1\",\"type\":\"Run\",\"name\":\"香港 跑步\",\"start_date_local\":\"2026-12-21T07:00:00\",\"distance\":7400.0,\"moving_time\":3240,\"icu_training_load\":51,\"total_elevation_gain\":479}"),
+                objectMapper.readTree("{\"id\":\"a2\",\"type\":\"Swim\",\"name\":\"泳池游泳\",\"start_date_local\":\"2026-12-23T08:00:00\",\"distance\":1400.0,\"moving_time\":2700,\"icu_training_load\":21}"),
+                objectMapper.readTree("{\"id\":\"a3\",\"type\":\"TrailRun\",\"name\":\"新界 越野跑\",\"start_date_local\":\"2026-12-27T14:00:00\",\"distance\":5600.0,\"moving_time\":5400,\"icu_training_load\":34,\"total_elevation_gain\":420}"),
+                objectMapper.readTree("{\"id\":\"a4\",\"type\":\"Ride\",\"name\":\"吐露港單車\",\"start_date_local\":\"2026-11-15T06:30:00\",\"distance\":62500.0,\"moving_time\":8100,\"icu_training_load\":95,\"total_elevation_gain\":310}"),
+                objectMapper.readTree("{\"id\":\"a5\",\"type\":\"Run\",\"name\":\"2025 馬拉松\",\"start_date_local\":\"2025-02-09T06:00:00\",\"distance\":42195.0,\"moving_time\":15000,\"icu_training_load\":210}")
+        );
+
+        List<JsonNode> monthActs = List.of(
+                objectMapper.readTree("""
+                        {"id":"a1","type":"Run","name":"香港 跑步","start_date_local":"2026-12-21T07:00:00","distance":7400.0,"moving_time":3240,"average_speed":2.2839,"gap":2.6455,"average_heartrate":138,"icu_training_load":51,"calories":520,"total_elevation_gain":479,"icu_rpe":3,"feel":2,"icu_hr_zone_times":[600,2000,600,40,0]}
+                        """),
+                objectMapper.readTree("""
+                        {"id":"a2","type":"Swim","name":"泳池游泳","start_date_local":"2026-12-23T08:00:00","distance":1400.0,"moving_time":2700,"average_heartrate":113,"icu_training_load":21,"calories":310,"icu_rpe":3,"icu_hr_zone_times":[2500,200,0,0,0]}
+                        """),
+                objectMapper.readTree("""
+                        {"id":"a3","type":"TrailRun","name":"新界 越野跑","start_date_local":"2026-12-27T14:00:00","distance":5600.0,"moving_time":5400,"average_speed":1.037,"gap":1.24,"average_heartrate":102,"icu_training_load":34,"calories":610,"total_elevation_gain":420,"icu_rpe":5,"icu_hr_zone_times":[3200,2000,200,0,0]}
+                        """)
+        );
+
+        List<JsonNode> garminMonthActs = List.of(
+                objectMapper.readTree("{\"activityId\":101,\"startTimeLocal\":\"2026-12-21 07:00:05\",\"elevationGain\":94.0,\"calories\":520}")
+        );
+
+        List<JsonNode> monthWellness = List.of(
+                objectMapper.readTree("{\"id\":\"2026-12-21\",\"sleepSecs\":23160,\"sleepScore\":78,\"weight\":88.0,\"restingHR\":50,\"hrv\":67.0,\"steps\":14775,\"ctl\":39.0,\"atl\":47.0,\"rampRate\":2.0}"),
+                objectMapper.readTree("{\"id\":\"2026-12-27\",\"sleepSecs\":25020,\"sleepScore\":77,\"weight\":88.0,\"restingHR\":49,\"hrv\":61.0,\"steps\":36529,\"ctl\":39.2,\"atl\":47.4,\"rampRate\":2.1}")
+        );
+
+        IntervalsCalendarRangeBundle calMock = new IntervalsCalendarRangeBundle(
+                true, null, "Asia/Hong_Kong", "2026-12-28",
+                monthWellness, monthActs, historyActs
+        );
+
+        when(intervalsApiClient.fetchCalendarRange(
+                eq("test-iv-key"), any(), any(), eq(true), any()))
+                .thenReturn(calMock);
+        when(garminApiClient.fetchActivitiesInRange(eq("test-gm-key"), anyString(), anyString()))
+                .thenReturn(garminMonthActs);
+
+        // Missing keys returns needs_keys=true
+        mockMvc.perform(get("/api/v1/training/calendar"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.needs_keys").value(true));
+
+        // Normal mode returns 2 years (2026, 2025), accurate monthly distances, Garmin barometric elevation (94m vs DEM 479m), and calendar weeks
+        mockMvc.perform(get("/api/v1/training/calendar")
+                        .param("year", "2026")
+                        .param("month", "12")
+                        .header("X-Intervals-Api-Key", "test-iv-key")
+                        .header("X-Garmin-Api-Key", "test-gm-key"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.intervals_ok").value(true))
+                .andExpect(jsonPath("$.available_years[0]").value(2026))
+                .andExpect(jsonPath("$.available_years[1]").value(2025))
+                .andExpect(jsonPath("$.years[0].run_km").value(7.4))
+                .andExpect(jsonPath("$.years[0].swim_km").value(1.4))
+                .andExpect(jsonPath("$.years[0].trail_run_km").value(5.6))
+                .andExpect(jsonPath("$.years[0].bike_km").value(62.5))
+                .andExpect(jsonPath("$.years[0].months[11].run_km").value(7.4))
+                .andExpect(jsonPath("$.years[0].months[11].swim_km").value(1.4))
+                .andExpect(jsonPath("$.years[0].months[11].trail_run_km").value(5.6))
+                .andExpect(jsonPath("$.years[0].months[11].total_elevation_m").value(514))
+                .andExpect(jsonPath("$.years[0].months[10].bike_km").value(62.5))
+                .andExpect(jsonPath("$.calendar.year").value(2026))
+                .andExpect(jsonPath("$.calendar.month").value(12))
+                .andExpect(jsonPath("$.calendar.weeks[3].week_number").value(52))
+                .andExpect(jsonPath("$.calendar.weeks[3].total_load").value(106))
+                .andExpect(jsonPath("$.calendar.weeks[3].total_elevation_m").value(514))
+                .andExpect(jsonPath("$.calendar.weeks[3].days[0].activities[0].name").value("香港 跑步"))
+                .andExpect(jsonPath("$.calendar.weeks[3].days[0].activities[0].elev_gain_m").value(94))
+                .andExpect(jsonPath("$.calendar.weeks[3].days[0].activities[0].garmin_elev_m").value(94))
+                .andExpect(jsonPath("$.calendar.weeks[3].days[0].activities[0].intervals_elev_m").value(479))
+                .andExpect(jsonPath("$.calendar.weeks[3].days[0].activities[0].elev_source").value("garmin"))
+                .andExpect(jsonPath("$.calendar.weeks[3].days[2].activities[0].pace_or_speed").value("3:13/100m"));
+
+        // Anonymous mode redacts activity names and body weight
+        mockMvc.perform(get("/api/v1/training/calendar")
+                        .param("year", "2026")
+                        .param("month", "12")
+                        .param("anon", "true")
+                        .header("X-Intervals-Api-Key", "test-iv-key"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.calendar.weeks[3].days[0].activities[0].name").value("跑步訓練"))
+                .andExpect(jsonPath("$.calendar.weeks[3].days[0].wellness.weight_kg").doesNotExist());
     }
 }

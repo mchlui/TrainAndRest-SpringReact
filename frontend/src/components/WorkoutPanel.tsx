@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import type { ActivityDto } from '../types/telemetry';
+import { AnimatedNumber } from './AnimatedNumber';
+import { RevealOnShow } from './RevealOnShow';
 
 interface WorkoutPanelProps {
   activity: ActivityDto | null;
@@ -57,6 +59,7 @@ export function WorkoutPanel({ activity, anon }: WorkoutPanelProps) {
     const barW = Math.min(44, slotW * 0.56);
 
     return (
+      <RevealOnShow>
       <article className="card" id="workout-splits-card">
         <div className="section-head">
           <div>
@@ -99,6 +102,11 @@ export function WorkoutPanel({ activity, anon }: WorkoutPanelProps) {
                     opacity={isSel ? 1 : 0.72}
                     stroke={isSel ? 'var(--text-primary)' : 'none'}
                     strokeWidth="2"
+                    className="svg-bar-rise"
+                    style={{
+                      transformOrigin: `${cx}px ${padT + plotH}px`,
+                      animationDelay: `${i * 55}ms`,
+                    }}
                   />
                   <text
                     x={cx}
@@ -107,7 +115,8 @@ export function WorkoutPanel({ activity, anon }: WorkoutPanelProps) {
                     fill="var(--text-primary)"
                     fontSize="12"
                     fontWeight="700"
-                    className="tabular"
+                    className="tabular chart-dot-pop"
+                    style={{ animationDelay: `${180 + i * 55}ms` }}
                   >
                     {s.avg_hr ?? ''}
                   </text>
@@ -166,11 +175,13 @@ export function WorkoutPanel({ activity, anon }: WorkoutPanelProps) {
           </table>
         </div>
       </article>
+      </RevealOnShow>
     );
   };
 
   return (
     <section id="panel-workout" className="tab-panel" role="tabpanel">
+      <RevealOnShow>
       <article className="card" id="workout-summary-card">
         <div className="section-head">
           <div>
@@ -191,14 +202,16 @@ export function WorkoutPanel({ activity, anon }: WorkoutPanelProps) {
           <div className="stat-tile">
             <div className="stat-label">距離 / 移動時間</div>
             <div className="stat-main tabular">
-              {activity.distance_km} km · {activity.duration_clock}
+              <AnimatedNumber value={activity.distance_km} decimals={2} duration={950} /> km ·{' '}
+              {activity.duration_clock}
             </div>
             <div className="stat-note">均速 {activity.pace}/km</div>
           </div>
           <div className="stat-tile">
             <div className="stat-label">爬升 / 下降</div>
             <div className="stat-main tabular">
-              +{activity.elev_gain_m ?? '—'} m / -{activity.elev_loss_m ?? '—'} m
+              +<AnimatedNumber value={activity.elev_gain_m} duration={950} delay={60} /> m / -
+              <AnimatedNumber value={activity.elev_loss_m} duration={950} delay={90} /> m
             </div>
             <div className="stat-note">
               平均心率 {activity.avg_hr ?? '—'} / 最高 {activity.max_hr ?? '—'}
@@ -207,7 +220,14 @@ export function WorkoutPanel({ activity, anon }: WorkoutPanelProps) {
           <div className="stat-tile">
             <div className="stat-label">功率（均 / NP）</div>
             <div className="stat-main tabular">
-              {activity.avg_power ? `${activity.avg_power} W / ${activity.norm_power ?? '—'} W` : '—'}
+              {activity.avg_power ? (
+                <>
+                  <AnimatedNumber value={activity.avg_power} duration={950} delay={120} /> W /{' '}
+                  <AnimatedNumber value={activity.norm_power} duration={950} delay={150} /> W
+                </>
+              ) : (
+                '—'
+              )}
             </div>
             <div className="stat-note">
               最高功率 {activity.max_power ? `${activity.max_power} W` : '—'}
@@ -216,7 +236,12 @@ export function WorkoutPanel({ activity, anon }: WorkoutPanelProps) {
           <div className="stat-tile">
             <div className="stat-label">訓練負荷 / 流汗估算</div>
             <div className="stat-main tabular">
-              Load {activity.icu_load ?? activity.garmin_load ?? '—'}
+              Load{' '}
+              <AnimatedNumber
+                value={activity.icu_load ?? activity.garmin_load}
+                duration={1000}
+                delay={180}
+              />
             </div>
             <div className="stat-note">
               {activity.calories ?? '—'} kcal · 失水{' '}
@@ -235,7 +260,7 @@ export function WorkoutPanel({ activity, anon }: WorkoutPanelProps) {
 
         {activeZones.length > 0 && (
           <div style={{ marginTop: 16 }}>
-            <div className="stacked-bar">
+            <div className="stacked-bar bar-reveal-x">
               {activeZones.map((z) => (
                 <div
                   key={z.zone}
@@ -270,9 +295,11 @@ export function WorkoutPanel({ activity, anon }: WorkoutPanelProps) {
           </div>
         )}
       </article>
+      </RevealOnShow>
 
       {renderSplitsChart()}
 
+      <RevealOnShow>
       <article className="card" id="workout-dynamics-card">
         <div className="section-head">
           <div>
@@ -284,14 +311,19 @@ export function WorkoutPanel({ activity, anon }: WorkoutPanelProps) {
           <div className="stat-tile">
             <div className="stat-label">步頻（均 / 最高）</div>
             <div className="stat-main tabular">
-              {activity.cadence_spm ?? '—'} / {activity.max_cadence_spm ?? '—'}
+              <AnimatedNumber value={activity.cadence_spm} duration={900} /> /{' '}
+              <AnimatedNumber value={activity.max_cadence_spm} duration={950} />
             </div>
             <div className="stat-note">spm</div>
           </div>
           <div className="stat-tile">
             <div className="stat-label">平均觸地時間</div>
             <div className="stat-main tabular">
-              {activity.gct_ms ? `${activity.gct_ms} ms` : '—'}
+              {activity.gct_ms ? (
+                <AnimatedNumber value={activity.gct_ms} duration={950} suffix=" ms" />
+              ) : (
+                '—'
+              )}
             </div>
             <div className="stat-note">
               {activity.gct_pct ? `步態佔比 ${activity.gct_pct}%` : 'GCT'}
@@ -300,14 +332,27 @@ export function WorkoutPanel({ activity, anon }: WorkoutPanelProps) {
           <div className="stat-tile">
             <div className="stat-label">平均步幅</div>
             <div className="stat-main tabular">
-              {activity.stride_cm ? `${activity.stride_cm} cm` : '—'}
+              {activity.stride_cm ? (
+                <AnimatedNumber value={activity.stride_cm} decimals={1} duration={950} suffix=" cm" />
+              ) : (
+                '—'
+              )}
             </div>
             <div className="stat-note">Stride Length</div>
           </div>
           <div className="stat-tile">
             <div className="stat-label">垂直振幅</div>
             <div className="stat-main tabular">
-              {activity.vertical_osc_cm ? `${activity.vertical_osc_cm} cm` : '—'}
+              {activity.vertical_osc_cm ? (
+                <AnimatedNumber
+                  value={activity.vertical_osc_cm}
+                  decimals={1}
+                  duration={950}
+                  suffix=" cm"
+                />
+              ) : (
+                '—'
+              )}
             </div>
             <div className="stat-note">垂直比 {activity.vertical_ratio_pct ?? '—'}%</div>
           </div>
@@ -320,11 +365,20 @@ export function WorkoutPanel({ activity, anon }: WorkoutPanelProps) {
           </div>
           <div className="stat-tile">
             <div className="stat-label">主觀強度 RPE</div>
-            <div className="stat-main tabular">{activity.rpe ? `${activity.rpe} / 10` : '—'}</div>
+            <div className="stat-main tabular">
+              {activity.rpe ? (
+                <>
+                  <AnimatedNumber value={activity.rpe} duration={850} /> / 10
+                </>
+              ) : (
+                '—'
+              )}
+            </div>
             <div className="stat-note">Feel {activity.feel ?? '—'}</div>
           </div>
         </div>
       </article>
+      </RevealOnShow>
     </section>
   );
 }

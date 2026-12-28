@@ -382,4 +382,164 @@ public final class ApiDtos {
             @JsonProperty("context_date") String contextDate
     ) {
     }
+
+    public record SportMonthMetricDto(
+            @JsonProperty("distance_km") double distanceKm,
+            @JsonProperty("duration_seconds") int durationSeconds,
+            @JsonProperty("duration_compact") String durationCompact,
+            int count,
+            int load
+    ) {
+    }
+
+    public record MonthlyTrainingRowDto(
+            int year,
+            int month,
+            @JsonProperty("month_key") String monthKey,
+            @JsonProperty("run_km") double runKm,
+            @JsonProperty("swim_km") double swimKm,
+            @JsonProperty("trail_run_km") double trailRunKm,
+            @JsonProperty("bike_km") double bikeKm,
+            @JsonProperty("other_km") double otherKm,
+            @JsonProperty("total_km") double totalKm,
+            @JsonProperty("total_seconds") int totalSeconds,
+            @JsonProperty("total_duration_compact") String totalDurationCompact,
+            @JsonProperty("total_load") int totalLoad,
+            @JsonProperty("total_elevation_m") int totalElevationM,
+            @JsonProperty("activity_count") int activityCount,
+            SportMonthMetricDto run,
+            SportMonthMetricDto swim,
+            @JsonProperty("trail_run") SportMonthMetricDto trailRun,
+            SportMonthMetricDto bike,
+            SportMonthMetricDto other
+    ) {
+    }
+
+    public record YearlyTrainingSummaryDto(
+            int year,
+            @JsonProperty("run_km") double runKm,
+            @JsonProperty("swim_km") double swimKm,
+            @JsonProperty("trail_run_km") double trailRunKm,
+            @JsonProperty("bike_km") double bikeKm,
+            @JsonProperty("other_km") double otherKm,
+            @JsonProperty("total_km") double totalKm,
+            @JsonProperty("total_seconds") int totalSeconds,
+            @JsonProperty("total_duration_compact") String totalDurationCompact,
+            @JsonProperty("total_load") int totalLoad,
+            @JsonProperty("total_elevation_m") int totalElevationM,
+            @JsonProperty("activity_count") int activityCount,
+            List<MonthlyTrainingRowDto> months
+    ) {
+    }
+
+    public record CalendarWellnessDto(
+            String date,
+            @JsonProperty("sleep_seconds") Integer sleepSeconds,
+            @JsonProperty("sleep_compact") String sleepCompact,
+            @JsonProperty("sleep_score") Integer sleepScore,
+            @JsonProperty("sleep_quality") Integer sleepQuality,
+            @JsonProperty("weight_kg") Double weightKg,
+            Integer rhr,
+            Double hrv,
+            Integer steps,
+            Double ctl,
+            Double atl,
+            Double tsb,
+            @JsonProperty("ramp_rate") Double rampRate
+    ) {
+    }
+
+    public record CalendarActivityDto(
+            String id,
+            String date,
+            @JsonProperty("start_local") String startLocal,
+            String name,
+            @JsonProperty("raw_type") String rawType,
+            String sport,
+            @JsonProperty("sport_label") String sportLabel,
+            @JsonProperty("distance_km") double distanceKm,
+            @JsonProperty("duration_seconds") int durationSeconds,
+            @JsonProperty("duration_compact") String durationCompact,
+            @JsonProperty("pace_or_speed") String paceOrSpeed,
+            String gap,
+            @JsonProperty("avg_hr") Integer avgHr,
+            @JsonProperty("max_hr") Integer maxHr,
+            Integer load,
+            @JsonProperty("elev_gain_m") Integer elevGainM,
+            @JsonProperty("garmin_elev_m") Integer garminElevM,
+            @JsonProperty("intervals_elev_m") Integer intervalsElevM,
+            @JsonProperty("elev_source") String elevSource,
+            Integer calories,
+            Integer rpe,
+            Integer feel,
+            @JsonProperty("intensity_pct") Double intensityPct,
+            @JsonProperty("hr_zone_pcts") List<Double> hrZonePcts
+    ) {
+    }
+
+    public record CalendarDayDto(
+            String date,
+            @JsonProperty("day_of_month") int dayOfMonth,
+            @JsonProperty("day_of_week") int dayOfWeek,
+            @JsonProperty("in_month") boolean inMonth,
+            @JsonProperty("is_today") boolean isToday,
+            CalendarWellnessDto wellness,
+            List<CalendarActivityDto> activities
+    ) {
+    }
+
+    public record CalendarWeekSportTotalDto(
+            String sport,
+            @JsonProperty("sport_label") String sportLabel,
+            @JsonProperty("duration_seconds") int durationSeconds,
+            @JsonProperty("duration_compact") String durationCompact,
+            @JsonProperty("distance_km") double distanceKm,
+            int load,
+            int count
+    ) {
+    }
+
+    public record CalendarWeekDto(
+            @JsonProperty("week_number") int weekNumber,
+            @JsonProperty("start_date") String startDate,
+            @JsonProperty("end_date") String endDate,
+            @JsonProperty("total_seconds") int totalSeconds,
+            @JsonProperty("total_duration_compact") String totalDurationCompact,
+            @JsonProperty("total_distance_km") double totalDistanceKm,
+            @JsonProperty("total_load") int totalLoad,
+            @JsonProperty("total_calories") int totalCalories,
+            @JsonProperty("total_elevation_m") int totalElevationM,
+            @JsonProperty("fitness_ctl") Double fitnessCtl,
+            @JsonProperty("fatigue_atl") Double fatigueAtl,
+            @JsonProperty("form_tsb") Double formTsb,
+            @JsonProperty("ramp_rate") Double rampRate,
+            @JsonProperty("sport_totals") List<CalendarWeekSportTotalDto> sportTotals,
+            List<CalendarDayDto> days
+    ) {
+    }
+
+    public record CalendarMonthDto(
+            int year,
+            int month,
+            @JsonProperty("grid_start") String gridStart,
+            @JsonProperty("grid_end") String gridEnd,
+            String today,
+            List<CalendarWeekDto> weeks
+    ) {
+    }
+
+    public record TrainingCalendarResponse(
+            @JsonProperty("fetched_at_local") String fetchedAtLocal,
+            String timezone,
+            String today,
+            boolean anonymous,
+            @JsonProperty("from_cache") boolean fromCache,
+            @JsonProperty("key_source") String keySource,
+            @JsonProperty("intervals_ok") boolean intervalsOk,
+            @JsonProperty("intervals_error") String intervalsError,
+            @JsonProperty("available_years") List<Integer> availableYears,
+            List<YearlyTrainingSummaryDto> years,
+            CalendarMonthDto calendar
+    ) {
+    }
 }

@@ -98,6 +98,24 @@ public class IntervalsApiClient {
         }
     }
 
+    public record IntervalsCalendarRangeBundle(
+            boolean ok,
+            String error,
+            String timezone,
+            String today,
+            List<JsonNode> wellness,
+            List<JsonNode> monthActivities,
+            List<JsonNode> historyActivities
+    ) {
+        public static IntervalsCalendarRangeBundle error(String msg, String defaultTz) {
+            ZoneId tz = resolveZone(defaultTz);
+            LocalDate today = ZonedDateTime.now(tz).toLocalDate();
+            return new IntervalsCalendarRangeBundle(
+                    false, msg, tz.getId(), today.toString(), List.of(), List.of(), List.of()
+            );
+        }
+    }
+
     private final DashboardProperties properties;
     private final ObjectMapper objectMapper;
     private final RestClient restClient;
@@ -201,6 +219,90 @@ public class IntervalsApiClient {
         );
     }
 
+    /**
+     * Fetches strictly read-only calendar range data (wellness + detailed activities for the calendar grid)
+     * and optionally full multi-year compact activity history for monthly/yearly mileage summaries.
+     */
+    public IntervalsCalendarRangeBundle fetchCalendarRange(
+            String apiKey,
+            LocalDate gridStart,
+            LocalDate gridEnd,
+            boolean includeHistory,
+            String knownTimezone
+    ) {
+        if (apiKey == null || apiKey.isBlank()) {
+            return IntervalsCalendarRangeBundle.error("未設定 INTERVALS_ICU_API_KEY", properties.getTimezone());
+        }
+
+        String basic = Base64.getEncoder()
+                .encodeToString(("API_KEY:" + apiKey.trim()).getBytes(StandardCharsets.UTF_8));
+        String authHeader = "Basic " + basic;
+
+        String tzName = (knownTimezone != null && !knownTimezone.isBlank())
+                ? knownTimezone
+                : properties.getTimezone();
+
+        if (tzName == null || tzName.isBlank()) {
+            try {
+                String rawProfile = getJsonString(BASE_URL + "/athlete/0", authHeader);
+                JsonNode profile = objectMapper.readTree(rawProfile);
+                if (profile != null && profile.hasNonNull("timezone")) {
+                    tzName = profile.get("timezone").asText();
+                }
+            } catch (HttpStatusCodeException ex) {
+                return IntervalsCalendarRangeBundle.error(
+                        "Intervals.icu 認證失敗 (HTTP " + ex.getStatusCode().value() + ")",
+                        properties.getTimezone()
+                );
+            } catch (Exception ex) {
+                return IntervalsCalendarRangeBundle.error(
+                        "Intervals.icu 連線失敗: " + ex.getMessage(),
+                        properties.getTimezone()
+                );
+            }
+        }
+
+        ZoneId tz = resolveZone(tzName);
+        LocalDate today = ZonedDateTime.now(tz).toLocalDate();
+
+        List<JsonNode> wellnessList = new ArrayList<>();
+        try {
+            String rawWellness = getJsonString(
+                    BASE_URL + "/athlete/0/wellness?oldest=" + gridStart + "&newest=" + gridEnd,
+                    authHeader
+            );
+            JsonNode wTree = objectMapper.readTree(rawWellness);
+            if (wTree != null && wTree.isArray()) {
+                wTree.forEach(wellnessList::add);
+            }
+        } catch (HttpStatusCodeException ex) {
+            return IntervalsCalendarRangeBundle.error(
+                    "Intervals.icu 認證失敗 (HTTP " + ex.getStatusCode().value() + ")",
+                    tz.getId()
+            );
+        } catch (Exception ex) {
+            return IntervalsCalendarRangeBundle.error(
+                    "Intervals.icu 連線失敗: " + ex.getMessage(),
+                    tz.getId()
+            );
+        }
+
+        List<JsonNode> monthActs = fetchActivitiesRange(gridStart.toString(), gridEnd.toString(), authHeader);
+        List<JsonNode> historyActs = includeHistory
+                ? fetchCompactActivityHistory(today, authHeader)
+                : List.of();
+
+        return new IntervalsCalendarRangeBundle(
+                true,
+                null,
+                tz.getId(),
+                today.toString(),
+                wellnessList,
+                monthActs,
+                historyActs
+        );
+    }
+
     private Map<String, JsonNode> fetchMissingPbActivityDetails(JsonNode paceCurves, String authHeader) {
         Map<String, JsonNode> out = new LinkedHashMap<>();
         if (paceCurves == null || !paceCurves.isObject()) {
@@ -298,7 +400,7 @@ public class IntervalsApiClient {
     }
 
     private List<JsonNode> fetchCompactActivityHistory(LocalDate today, String authHeader) {
-        String fields = "id,type,name,start_date_local,distance,elapsed_time,recording_time,moving_time";
+        String fields = "id,type,name,start_date_local,distance,elapsed_time,recording_time,moving_time,icu_training_load,total_elevation_gain";
         List<JsonNode> out = fetchActivitiesRangeWithFields("2015-01-01", today.toString(), fields, authHeader);
         if (!out.isEmpty()) {
             return out;
